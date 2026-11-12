@@ -14,6 +14,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   final _portController = TextEditingController(text: '3306');
   final _userController = TextEditingController();
   final _passController = TextEditingController();
+  bool _secure = true;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +44,11 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               decoration: const InputDecoration(labelText: 'Contraseña'),
               obscureText: true,
             ),
+            SwitchListTile(
+              title: const Text('Usar SSL'),
+              value: _secure,
+              onChanged: (v) => setState(() => _secure = v),
+            ),
             const SizedBox(height: 24),
 
             if (viewModel.isLoading)
@@ -55,6 +61,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     int.parse(_portController.text),
                     _userController.text,
                     _passController.text,
+                    secure: _secure,
                   );
                 },
                 child: const Text('Probar Conexión'),

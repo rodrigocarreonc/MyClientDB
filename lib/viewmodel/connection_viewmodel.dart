@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
@@ -10,22 +12,24 @@ class ConnectionViewModel extends ChangeNotifier{
   String? errorMessage;
   bool isSuccess = false;
 
-  Future<void> connect(String host, int port, String user, String password) async{
+  Future<void> connect(String host, int port, String user, String password, {bool secure = true}) async{
     isLoading = true;
     errorMessage = null;
     isSuccess = false;
     notifyListeners();
 
-    final connection = DbConnection(host: host, port: port, user: user, password: password);
+    final connection = DbConnection(host: host, port: port, user: user, password: password, secure: secure);
 
-    final success = await _mysqlService.testConnection(connection);
+    try {
+      await _mysqlService.testConnection(connection);
+      isSuccess = true;
+    } on TimeoutException {
+      errorMessage = "Tiempo de espera agotado. Verifica el host, el puerto o el firewall.";
+    } catch (e) {
+      errorMessage = "Error de conexión: $e";
+    }
 
     isLoading = false;
-    if(success){
-      isSuccess = true;
-    }else{
-      errorMessage = "Error de conexión. Verifica las credenciales o el firewall.";
-    }
     notifyListeners();
   }
 }
