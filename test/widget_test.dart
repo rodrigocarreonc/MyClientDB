@@ -5,6 +5,7 @@ import 'package:myclientdb/main.dart';
 import 'package:myclientdb/model/connection_storage.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 
 /// Only the host "good" accepts connections.
 class FakeMysqlService extends MysqlService {
@@ -22,6 +23,7 @@ DbConnection _connection(String id, String host) => DbConnection(
   user: 'root',
   password: 'secret',
   secure: false,
+  environment: Environment.staging,
 );
 
 void main() {
@@ -73,6 +75,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('¡Conexión Exitosa!'), findsOneWidget);
     expect(find.textContaining('refused'), findsOneWidget);
+  });
+
+  test('sorts by environment, then by label', () async {
+    DbConnection named(String name, Environment environment) => DbConnection(
+      id: name,
+      name: name,
+      host: 'h',
+      port: 1,
+      user: 'u',
+      password: '',
+      environment: environment,
+    );
+    final viewModel = ConnectionListViewModel(
+      ConnectionStorage(),
+      FakeMysqlService(),
+    );
+    await viewModel.save(named('a', Environment.development));
+    await viewModel.save(named('c', Environment.production));
+    await viewModel.save(named('B', Environment.production));
+    expect(viewModel.connections.map((c) => c.name), ['B', 'c', 'a']);
   });
 
   testWidgets('edits in place and deletes', (tester) async {

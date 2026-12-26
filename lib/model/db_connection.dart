@@ -1,3 +1,12 @@
+enum Environment {
+  production('Producción'),
+  staging('Staging'),
+  development('Desarrollo');
+
+  final String label;
+  const Environment(this.label);
+}
+
 class DbConnection {
   final String id;
   final String name;
@@ -6,6 +15,7 @@ class DbConnection {
   final String user;
   final String password;
   final bool secure;
+  final Environment environment;
 
   DbConnection({
     required this.id,
@@ -15,6 +25,7 @@ class DbConnection {
     required this.user,
     required this.password,
     this.secure = true,
+    this.environment = Environment.development,
   });
 
   String get label => name.isEmpty ? '$user@$host' : name;
@@ -26,7 +37,11 @@ class DbConnection {
       port = json['port'],
       user = json['user'],
       password = json['password'],
-      secure = json['secure'];
+      secure = json['secure'],
+      // Absent in connections saved before this field existed.
+      environment = Environment.values.byName(
+        json['environment'] ?? Environment.development.name,
+      );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -36,5 +51,6 @@ class DbConnection {
     'user': user,
     'password': password,
     'secure': secure,
+    'environment': environment.name,
   };
 }

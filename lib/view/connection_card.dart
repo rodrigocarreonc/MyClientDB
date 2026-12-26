@@ -23,6 +23,12 @@ class ConnectionCard extends StatelessWidget {
     required this.onDelete,
   });
 
+  Color get _environmentColor => switch (connection.environment) {
+    Environment.production => AppColors.red,
+    Environment.staging => AppColors.amber,
+    Environment.development => AppColors.green,
+  };
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -45,7 +51,7 @@ class ConnectionCard extends StatelessWidget {
               children: [
                 _buildHeader(),
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(left: 30, right: 8),
                   child: _buildDetails(),
                 ),
                 if (expanded) _buildActions(),
@@ -59,6 +65,19 @@ class ConnectionCard extends StatelessWidget {
 
   Widget _buildHeader() => Row(
     children: [
+      Semantics(
+        label: connection.environment.label,
+        child: Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            color: _environmentColor,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.dotRing, width: 4.5),
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
       Expanded(
         child: Text(
           connection.label,
@@ -148,7 +167,12 @@ class ConnectionCard extends StatelessWidget {
         const Divider(height: 1, color: AppColors.border),
         Row(
           children: [
-            const Spacer(),
+            Expanded(
+              child: Text(
+                connection.environment.label,
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+            ),
             IconButton(
               tooltip: 'Editar',
               onPressed: onEdit,

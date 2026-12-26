@@ -52,7 +52,11 @@ class ConnectionListViewModel extends ChangeNotifier {
     _testers.remove(id);
   }
 
-  void _sort() => connections.sort(
-    (a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
-  );
+  /// By environment, production first, then by label.
+  void _sort() => connections.sort((a, b) {
+    final byEnvironment = a.environment.index.compareTo(b.environment.index);
+    return byEnvironment != 0
+        ? byEnvironment
+        : a.label.toLowerCase().compareTo(b.label.toLowerCase());
+  });
 }

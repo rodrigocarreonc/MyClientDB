@@ -21,6 +21,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   late final _portController = TextEditingController(text: '${widget.connection?.port ?? 3306}');
   late final _userController = TextEditingController(text: widget.connection?.user);
   late final _passController = TextEditingController(text: widget.connection?.password);
+  late Environment _environment = widget.connection?.environment ?? Environment.development;
   late bool _secure = widget.connection?.secure ?? true;
   late final _tester = context.read<ConnectionListViewModel>().newTester();
   bool _isSaving = false;
@@ -49,6 +50,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       user: _userController.text.trim(),
       password: _passController.text,
       secure: _secure,
+      environment: _environment,
     );
   }
 
@@ -96,6 +98,18 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               TextFormField(
                 controller: _nameController,
                 decoration: const InputDecoration(labelText: 'Alias (opcional)'),
+              ),
+              DropdownButtonFormField<Environment>(
+                initialValue: _environment,
+                decoration: const InputDecoration(labelText: 'Entorno'),
+                items: [
+                  for (final environment in Environment.values)
+                    DropdownMenuItem(
+                      value: environment,
+                      child: Text(environment.label),
+                    ),
+                ],
+                onChanged: (v) => _environment = v!,
               ),
               TextFormField(
                 controller: _hostController,
