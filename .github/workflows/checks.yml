@@ -58,6 +58,8 @@ jobs:
   # COMPILACIÓN DE ANDROID
   # ==========================================
   build-android:
+    # Slower check: only for PRs into main, or when run by hand.
+    if: github.base_ref == 'main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
