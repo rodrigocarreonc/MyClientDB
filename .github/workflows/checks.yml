@@ -8,6 +8,7 @@ permissions:
   contents: read
 
 env:
+  # Keep in sync with android-build.yml.
   FLUTTER_VERSION: '3.47.6'
 
 jobs:
@@ -53,35 +54,3 @@ jobs:
         run: flutter test
         env:
           MYSQL_TEST_HOST: 127.0.0.1
-
-  # ==========================================
-  # COMPILACIÓN DE ANDROID
-  # ==========================================
-  build-android:
-    # Slower check: only for PRs into main, or when run by hand.
-    if: github.base_ref == 'main' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Java
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get --enforce-lockfile
-
-      - name: Build release APK
-        run: flutter build apk --release
