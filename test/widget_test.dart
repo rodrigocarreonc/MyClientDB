@@ -33,6 +33,7 @@ DbConnection _connection(String id, String host) => DbConnection(
   port: 3307,
   user: 'root',
   password: 'secret',
+  database: 'app',
   secure: false,
   environment: Environment.staging,
 );
@@ -51,16 +52,16 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextFormField, 'Puerto'), 'abc');
+    await tester.enterText(find.byKey(const ValueKey('Puerto')), 'abc');
     await tester.ensureVisible(find.text('Guardar'));
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
     expect(find.text('Puerto inválido'), findsOneWidget);
     expect(find.text('Campo obligatorio'), findsNWidgets(2));
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'Host'), 'good');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Puerto'), '3306');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Usuario'), 'root');
+    await tester.enterText(find.byKey(const ValueKey('Host / IP')), 'good');
+    await tester.enterText(find.byKey(const ValueKey('Puerto')), '3306');
+    await tester.enterText(find.byKey(const ValueKey('Usuario')), 'root');
     await tester.ensureVisible(find.text('Guardar'));
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
@@ -149,6 +150,38 @@ void main() {
     expect(ago(const Duration(hours: 48)), 'hace 2 días');
   });
 
+  testWidgets('form: test result, stale results, database and environment', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('Nueva conexión'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('Host / IP')), 'good');
+    await tester.enterText(find.byKey(const ValueKey('Usuario')), 'root');
+    await tester.tap(find.text('Probar conexión'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(RegExp(r'Conectado \(\d+ ms\)')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('Host / IP')), 'bad');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Conectado'), findsNothing);
+    await tester.tap(find.text('Probar conexión'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('refused'), findsOneWidget);
+
+    final database = find.byKey(const ValueKey('Base de datos por defecto'));
+    await tester.ensureVisible(database);
+    await tester.enterText(database, 'shop');
+    await tester.ensureVisible(find.byTooltip('Pruebas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pruebas'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    final saved = (await ConnectionStorage().loadAll()).single;
+    expect(saved.database, 'shop');
+    expect(saved.environment, Environment.testing);
+  });
+
   test('a test still running is ignored after reset or dispose', () async {
     final service = PendingMysqlService();
     final viewModel = ConnectionViewModel(service);
@@ -174,7 +207,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Editar'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextFormField, 'Host'), 'other');
+    await tester.enterText(find.byKey(const ValueKey('Host / IP')), 'other');
     await tester.ensureVisible(find.text('Guardar'));
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
