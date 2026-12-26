@@ -20,7 +20,12 @@ class MysqlService {
 
       await db.connect(timeoutMs: _timeout.inMilliseconds);
     } finally {
-      await db?.close();
+      try {
+        await db?.close();
+      } catch (_) {
+        // The library refuses to close a connection that never opened, and
+        // that must not hide the real error.
+      }
     }
   }
 }
