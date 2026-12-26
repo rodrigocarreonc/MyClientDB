@@ -15,6 +15,9 @@ class DbConnection {
   final int port;
   final String user;
   final String password;
+
+  /// Default database; empty for none.
+  final String database;
   final bool secure;
   final Environment environment;
 
@@ -28,6 +31,7 @@ class DbConnection {
     required this.port,
     required this.user,
     required this.password,
+    this.database = '',
     this.secure = true,
     this.environment = Environment.development,
     this.lastConnectedAt,
@@ -47,7 +51,8 @@ class DbConnection {
       environment = Environment.values.byName(
         json['environment'] ?? Environment.development.name,
       ),
-      lastConnectedAt = DateTime.tryParse(json['lastConnectedAt'] ?? '');
+      lastConnectedAt = DateTime.tryParse(json['lastConnectedAt'] ?? ''),
+      database = json['database'] ?? '';
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -56,6 +61,7 @@ class DbConnection {
     'port': port,
     'user': user,
     'password': password,
+    'database': database,
     'secure': secure,
     'environment': environment.name,
     'lastConnectedAt': lastConnectedAt?.toUtc().toIso8601String(),

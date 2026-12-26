@@ -15,6 +15,7 @@ class MysqlService {
         userName: connection.user,
         password: connection.password,
         secure: connection.secure,
+        databaseName: connection.database.isEmpty ? null : connection.database,
       ).timeout(_timeout);
 
       await db.connect(timeoutMs: _timeout.inMilliseconds);
