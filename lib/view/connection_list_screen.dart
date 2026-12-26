@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:myclientdb/model/db_connection.dart';
+import 'package:myclientdb/view/app_colors.dart';
+import 'package:myclientdb/view/connection_card.dart';
 import 'package:myclientdb/view/connection_screen.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:provider/provider.dart';
 
-class ConnectionListScreen extends StatelessWidget {
+class ConnectionListScreen extends StatefulWidget {
   const ConnectionListScreen({super.key});
+
+  @override
+  State<ConnectionListScreen> createState() => _ConnectionListScreenState();
+}
+
+class _ConnectionListScreenState extends State<ConnectionListScreen> {
+  String? _expandedId;
 
   void _openForm(BuildContext context, [DbConnection? connection]) {
     Navigator.push(
@@ -52,19 +61,46 @@ class ConnectionListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<ConnectionListViewModel>();
+    final count = viewModel.connections.length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Conexiones')),
+      appBar: AppBar(
+        toolbarHeight: 88,
+        titleSpacing: 20,
+        centerTitle: false,
+        scrolledUnderElevation: 0,
+        shape: const Border(bottom: BorderSide(color: AppColors.border)),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Conexiones',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: AppColors.text,
+              ),
+            ),
+            if (!viewModel.isLoading && viewModel.errorMessage == null)
+              Text(
+                count == 1 ? '1 servidor guardado' : '$count servidores guardados',
+                style: const TextStyle(fontSize: 14, color: AppColors.muted),
+              ),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openForm(context),
         tooltip: 'Nueva conexión',
-        child: const Icon(Icons.add),
+        backgroundColor: AppColors.blue,
+        foregroundColor: Colors.white,
+        child: const Icon(Icons.add, size: 28),
       ),
-      body: _buildBody(context, viewModel),
+      body: _buildList(context, viewModel),
     );
   }
 
-  Widget _buildBody(BuildContext context, ConnectionListViewModel viewModel) {
+  Widget _buildList(BuildContext context, ConnectionListViewModel viewModel) {
     if (viewModel.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -72,63 +108,30 @@ class ConnectionListScreen extends StatelessWidget {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(viewModel.errorMessage ?? 'No hay conexiones guardadas'),
+          child: Text(
+            viewModel.errorMessage ?? 'No hay conexiones guardadas',
+          ),
         ),
       );
     }
     return ListView(
-      // Keeps the last tile's buttons clear of the floating button.
-      padding: const EdgeInsets.only(bottom: 88),
+      // Bottom space keeps the last card clear of the floating button.
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
       children: [
         for (final connection in viewModel.connections)
-          _buildTile(context, viewModel, connection),
+          ConnectionCard(
+            key: ValueKey(connection.id),
+            connection: connection,
+            tester: viewModel.testerFor(connection.id),
+            expanded: _expandedId == connection.id,
+            onToggle: () => setState(
+              () => _expandedId = _expandedId == connection.id ? null : connection.id,
+            ),
+            onEdit: () => _openForm(context, connection),
+            onTest: () => viewModel.testerFor(connection.id).connect(connection),
+            onDelete: () => _confirmDelete(context, connection),
+          ),
       ],
-    );
-  }
-
-  Widget _buildTile(
-    BuildContext context,
-    ConnectionListViewModel viewModel,
-    DbConnection connection,
-  ) {
-    final tester = viewModel.testerFor(connection.id);
-    return ListenableBuilder(
-      key: ValueKey(connection.id),
-      listenable: tester,
-      builder: (context, _) => ListTile(
-        title: Text(connection.label),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${connection.user}@${connection.host}:${connection.port}'),
-            if (tester.isSuccess)
-              const Text('¡Conexión Exitosa!', style: TextStyle(color: Colors.green)),
-            if (tester.errorMessage != null)
-              Text(tester.errorMessage!, style: const TextStyle(color: Colors.red)),
-          ],
-        ),
-        onTap: () => _openForm(context, connection),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: 'Probar conexión',
-              onPressed: tester.isLoading ? null : () => tester.connect(connection),
-              icon: tester.isLoading
-                  ? const SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.play_arrow),
-            ),
-            IconButton(
-              tooltip: 'Eliminar',
-              onPressed: () => _confirmDelete(context, connection),
-              icon: const Icon(Icons.delete),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

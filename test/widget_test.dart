@@ -60,12 +60,16 @@ void main() {
     await ConnectionStorage().save(_connection('2', 'bad'));
     await pumpApp(tester);
 
-    await tester.tap(find.byIcon(Icons.play_arrow).first);
+    await tester.tap(find.byTooltip('Opciones').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Probar conexión'));
     await tester.pumpAndSettle();
     expect(find.text('¡Conexión Exitosa!'), findsOneWidget);
     expect(find.textContaining('refused'), findsNothing);
 
-    await tester.tap(find.byIcon(Icons.play_arrow).last);
+    await tester.tap(find.byTooltip('Opciones').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Probar conexión'));
     await tester.pumpAndSettle();
     expect(find.text('¡Conexión Exitosa!'), findsOneWidget);
     expect(find.textContaining('refused'), findsOneWidget);
@@ -75,7 +79,9 @@ void main() {
     await ConnectionStorage().save(_connection('1', 'good'));
     await pumpApp(tester);
 
-    await tester.tap(find.text('DB 1'));
+    await tester.tap(find.byTooltip('Opciones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Editar'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Host'), 'other');
     await tester.ensureVisible(find.text('Guardar'));
@@ -84,7 +90,7 @@ void main() {
     final saved = (await ConnectionStorage().loadAll()).single;
     expect(saved.toJson(), _connection('1', 'other').toJson());
 
-    await tester.tap(find.byIcon(Icons.delete));
+    await tester.tap(find.byTooltip('Eliminar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Eliminar'));
     await tester.pumpAndSettle();

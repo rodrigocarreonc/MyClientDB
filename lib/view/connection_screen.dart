@@ -39,11 +39,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   /// Null when the form has invalid fields.
   DbConnection? _readForm() {
     if (!_formKey.currentState!.validate()) return null;
+    final host = _hostController.text.trim();
+    final port = int.parse(_portController.text);
     return DbConnection(
       id: _id,
       name: _nameController.text.trim(),
-      host: _hostController.text.trim(),
-      port: int.parse(_portController.text),
+      host: host,
+      port: port,
       user: _userController.text.trim(),
       password: _passController.text,
       secure: _secure,
@@ -93,7 +95,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             children: [
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(labelText: 'Nombre (opcional)'),
+                decoration: const InputDecoration(labelText: 'Alias (opcional)'),
               ),
               TextFormField(
                 controller: _hostController,

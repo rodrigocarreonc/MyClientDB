@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:myclientdb/model/connection_storage.dart';
 import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/view/app_colors.dart';
 import 'package:myclientdb/view/connection_list_screen.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:provider/provider.dart';
@@ -22,7 +23,14 @@ class MyApp extends StatelessWidget {
           ConnectionListViewModel(ConnectionStorage(), mysqlService)..load(),
       child: MaterialApp(
         title: 'MyClientDB',
-        theme: ThemeData.dark(),
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: AppColors.blue,
+            primary: AppColors.blue,
+          ),
+          scaffoldBackgroundColor: AppColors.background,
+          appBarTheme: const AppBarTheme(backgroundColor: AppColors.background),
+        ),
         home: const ConnectionListScreen(),
       ),
     );
