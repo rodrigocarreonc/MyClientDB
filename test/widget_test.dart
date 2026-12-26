@@ -96,7 +96,7 @@ void main() {
     expect(saved['2']!.lastConnectedAt, isNull);
   });
 
-  testWidgets('filters by alias or host; hiding the search clears it', (
+  testWidgets('search starts hidden, filters by alias or host, clears on hide', (
     tester,
   ) async {
     await ConnectionStorage().save(_connection('1', 'good'));
@@ -104,6 +104,9 @@ void main() {
     await pumpApp(tester);
     expect(find.text('2 servidores guardados'), findsOneWidget);
 
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('Buscar'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'GOOD');
     await tester.pump();
     expect(find.text('DB 1'), findsOneWidget);
@@ -116,6 +119,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Ocultar búsqueda'));
     await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
     expect(find.text('DB 1'), findsOneWidget);
     expect(find.text('DB 2'), findsOneWidget);
   });

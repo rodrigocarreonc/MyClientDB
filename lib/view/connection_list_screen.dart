@@ -14,7 +14,7 @@ class ConnectionListScreen extends StatefulWidget {
 }
 
 class _ConnectionListScreenState extends State<ConnectionListScreen> {
-  bool _showSearch = true;
+  bool _showSearch = false;
   String _query = '';
   String? _expandedId;
 
@@ -139,6 +139,7 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       child: TextField(
+        autofocus: true,
         onChanged: (v) => setState(() => _query = v),
         decoration: InputDecoration(
           hintText: 'Buscar alias o host...',
