@@ -62,9 +62,9 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   );
 
   AppBar _buildAppBar() => AppBar(
-    automaticallyImplyLeading: false,
     toolbarHeight: 84,
-    titleSpacing: 20,
+    leadingWidth: 60,
+    titleSpacing: 16,
     centerTitle: false,
     scrolledUnderElevation: 0,
     shape: const Border(bottom: BorderSide(color: AppColors.border)),
@@ -73,6 +73,16 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
       child: Semantics(
         label: widget.connection.environment.label,
         child: Container(height: 5, color: widget.connection.environment.color),
+      ),
+    ),
+    leading: Padding(
+      padding: const EdgeInsets.only(left: 20),
+      child: Center(
+        child: OutlinedIconButton(
+          tooltip: 'Volver',
+          icon: Icons.arrow_back,
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
     ),
     title: Column(
@@ -91,16 +101,6 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
         _buildStatus(),
       ],
     ),
-    actions: [
-      Padding(
-        padding: const EdgeInsets.only(right: 20),
-        child: OutlinedIconButton(
-          tooltip: 'Desconectar',
-          icon: Icons.logout,
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-    ],
   );
 
   Widget _buildStatus() {

@@ -265,7 +265,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No hay tablas'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Desconectar'));
+    await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     expect(service.session.closed, isTrue);
     expect(find.text('ahora'), findsOneWidget);
