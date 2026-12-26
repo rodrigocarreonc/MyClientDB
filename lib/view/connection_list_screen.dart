@@ -3,6 +3,7 @@ import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/view/app_colors.dart';
 import 'package:myclientdb/view/connection_card.dart';
 import 'package:myclientdb/view/connection_screen.dart';
+import 'package:myclientdb/view/explorer_screen.dart';
 import 'package:myclientdb/view/shared_widgets.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:provider/provider.dart';
@@ -164,6 +165,12 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
             connection: connection,
             tester: viewModel.testerFor(connection.id),
             expanded: _expandedId == connection.id,
+            onOpen: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ExplorerScreen(connection: connection),
+              ),
+            ),
             onToggle: () => setState(
               () => _expandedId = _expandedId == connection.id ? null : connection.id,
             ),

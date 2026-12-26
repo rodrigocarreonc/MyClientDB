@@ -21,7 +21,7 @@ class DbConnection {
   final bool secure;
   final Environment environment;
 
-  /// Last successful test of the saved connection.
+  /// Last time the saved connection succeeded, by test or by opening it.
   DateTime? lastConnectedAt;
 
   DbConnection({

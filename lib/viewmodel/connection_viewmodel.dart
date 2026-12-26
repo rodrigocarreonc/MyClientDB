@@ -4,6 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
 
+String describeConnectionError(Object error) => error is TimeoutException
+    ? 'Tiempo de espera agotado. Verifica el host, el puerto o el firewall.'
+    : 'Error de conexión: $error';
+
 /// Tests one connection and exposes the result.
 class ConnectionViewModel extends ChangeNotifier {
   final MysqlService _mysqlService;
@@ -26,10 +30,8 @@ class ConnectionViewModel extends ChangeNotifier {
 
     try {
       await _mysqlService.testConnection(connection);
-    } on TimeoutException {
-      error = "Tiempo de espera agotado. Verifica el host, el puerto o el firewall.";
     } catch (e) {
-      error = "Error de conexión: $e";
+      error = describeConnectionError(e);
     }
 
     // The form was edited or closed while the test was running.

@@ -6,10 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myclientdb/main.dart';
 import 'package:myclientdb/model/connection_storage.dart';
 import 'package:myclientdb/model/db_connection.dart';
+import 'package:myclientdb/model/db_table.dart';
 import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/view/approx_rows.dart';
 import 'package:myclientdb/view/relative_time.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
+import 'package:myclientdb/viewmodel/explorer_viewmodel.dart';
 
 /// Only the host "good" accepts connections.
 class FakeMysqlService extends MysqlService {
@@ -17,6 +20,36 @@ class FakeMysqlService extends MysqlService {
   Future<void> testConnection(DbConnection connection) async {
     if (connection.host != 'good') throw Exception('refused');
   }
+
+  final session = FakeSession();
+
+  @override
+  Future<MysqlSession> open(DbConnection connection) async {
+    await testConnection(connection);
+    return session;
+  }
+}
+
+class FakeSession implements MysqlSession {
+  bool closed = false;
+  bool broken = false;
+
+  @override
+  Future<List<String>> databases() async => ['app', 'other'];
+
+  @override
+  Future<List<DbTable>> tables(String database) async {
+    if (broken) throw Exception('gone away');
+    return database == 'app'
+        ? const [DbTable('users', 1234), DbTable('active_users', null), DbTable('invoices', 45)]
+        : const [];
+  }
+
+  @override
+  Future<void> close() async => closed = true;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class PendingMysqlService extends MysqlService {
@@ -24,6 +57,14 @@ class PendingMysqlService extends MysqlService {
 
   @override
   Future<void> testConnection(DbConnection connection) => pending.future;
+
+  final session = FakeSession();
+
+  @override
+  Future<MysqlSession> open(DbConnection connection) async {
+    await pending.future;
+    return session;
+  }
 }
 
 DbConnection _connection(String id, String host) => DbConnection(
@@ -41,8 +82,8 @@ DbConnection _connection(String id, String host) => DbConnection(
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  Future<void> pumpApp(WidgetTester tester) async {
-    await tester.pumpWidget(MyApp(mysqlService: FakeMysqlService()));
+  Future<void> pumpApp(WidgetTester tester, [FakeMysqlService? service]) async {
+    await tester.pumpWidget(MyApp(mysqlService: service ?? FakeMysqlService()));
     await tester.pumpAndSettle();
   }
 
@@ -201,6 +242,69 @@ void main() {
     viewModel.dispose();
     service.pending.complete();
     await second;
+  });
+
+  testWidgets('explorer lists, filters and switches database, then closes', (
+    tester,
+  ) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    final service = FakeMysqlService();
+    await pumpApp(tester, service);
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('TABLAS (3)'), findsOneWidget);
+    expect(find.text('~1.2k'), findsOneWidget);
+    expect(find.text('Vista'), findsOneWidget);
+    expect((await ConnectionStorage().loadAll()).single.lastConnectedAt, isNotNull);
+
+    await tester.enterText(find.byType(TextField), 'USERS');
+    await tester.pump();
+    expect(find.text('TABLAS (2)'), findsOneWidget);
+    expect(find.text('invoices'), findsNothing);
+    await tester.enterText(find.byType(TextField), '');
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('other').last);
+    await tester.pumpAndSettle();
+    expect(find.text('No hay tablas'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Desconectar'));
+    await tester.pumpAndSettle();
+    expect(service.session.closed, isTrue);
+    expect(find.text('ahora'), findsOneWidget);
+  });
+
+  testWidgets('explorer shows the error and reconnects', (tester) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    final service = FakeMysqlService()..session.broken = true;
+    await pumpApp(tester, service);
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('gone away'), findsOneWidget);
+    expect(find.text('Sin conexión'), findsOneWidget);
+
+    service.session.broken = false;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('TABLAS (3)'), findsOneWidget);
+  });
+
+  test('explorer closed while connecting still closes the session', () async {
+    final service = PendingMysqlService();
+    final viewModel = ExplorerViewModel(_connection('1', 'good'), service, () {});
+    final connecting = viewModel.connect();
+    viewModel.dispose();
+    service.pending.complete();
+    await connecting;
+    expect(service.session.closed, isTrue);
+  });
+
+  test('approxRows', () {
+    expect(
+      [0, 999, 1000, 8449, 999949, 999950, 8400000, 2000000000].map(approxRows),
+      ['~0', '~999', '~1k', '~8.4k', '~999.9k', '~1M', '~8.4M', '~2B'],
+    );
   });
 
   testWidgets('edits in place and deletes', (tester) async {
