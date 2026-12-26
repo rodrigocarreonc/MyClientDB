@@ -1,30 +1,228 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:myclientdb/main.dart';
+import 'package:myclientdb/model/connection_storage.dart';
+import 'package:myclientdb/model/db_connection.dart';
+import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/view/relative_time.dart';
+import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
+import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
+
+/// Only the host "good" accepts connections.
+class FakeMysqlService extends MysqlService {
+  @override
+  Future<void> testConnection(DbConnection connection) async {
+    if (connection.host != 'good') throw Exception('refused');
+  }
+}
+
+class PendingMysqlService extends MysqlService {
+  var pending = Completer<void>();
+
+  @override
+  Future<void> testConnection(DbConnection connection) => pending.future;
+}
+
+DbConnection _connection(String id, String host) => DbConnection(
+  id: id,
+  name: 'DB $id',
+  host: host,
+  port: 3307,
+  user: 'root',
+  password: 'secret',
+  database: 'app',
+  secure: false,
+  environment: Environment.staging,
+);
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  Future<void> pumpApp(WidgetTester tester) async {
+    await tester.pumpWidget(MyApp(mysqlService: FakeMysqlService()));
+    await tester.pumpAndSettle();
+  }
 
-    // Tap the '+' icon and trigger a frame.
+  testWidgets('validates, then saves a new connection', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('No hay conexiones guardadas'), findsOneWidget);
+
     await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('Puerto')), 'abc');
+    await tester.ensureVisible(find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Puerto inválido'), findsOneWidget);
+    expect(find.text('Campo obligatorio'), findsNWidgets(2));
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('Host / IP')), 'good');
+    await tester.enterText(find.byKey(const ValueKey('Puerto')), '3306');
+    await tester.enterText(find.byKey(const ValueKey('Usuario')), 'root');
+    await tester.ensureVisible(find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('root@good:3306'), findsOneWidget);
+    expect(await ConnectionStorage().loadAll(), hasLength(1));
+  });
+
+  testWidgets('tests each saved connection separately', (tester) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    await ConnectionStorage().save(_connection('2', 'bad'));
+    await pumpApp(tester);
+
+    await tester.tap(find.byTooltip('Opciones').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Probar conexión'));
+    await tester.pumpAndSettle();
+    expect(find.text('¡Conexión Exitosa!'), findsOneWidget);
+    expect(find.textContaining('refused'), findsNothing);
+    expect(find.text('ahora'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Opciones').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Probar conexión'));
+    await tester.pumpAndSettle();
+    expect(find.text('¡Conexión Exitosa!'), findsOneWidget);
+    expect(find.textContaining('refused'), findsOneWidget);
+
+    final saved = {
+      for (final c in await ConnectionStorage().loadAll()) c.id: c,
+    };
+    expect(saved['1']!.lastConnectedAt, isNotNull);
+    expect(saved['2']!.lastConnectedAt, isNull);
+  });
+
+  testWidgets('search starts hidden, filters by alias or host, clears on hide', (
+    tester,
+  ) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    await ConnectionStorage().save(_connection('2', 'bad'));
+    await pumpApp(tester);
+    expect(find.text('2 servidores guardados'), findsOneWidget);
+
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('Buscar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'GOOD');
+    await tester.pump();
+    expect(find.text('DB 1'), findsOneWidget);
+    expect(find.text('DB 2'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'db 2');
+    await tester.pump();
+    expect(find.text('DB 1'), findsNothing);
+    expect(find.text('DB 2'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Ocultar búsqueda'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('DB 1'), findsOneWidget);
+    expect(find.text('DB 2'), findsOneWidget);
+  });
+
+  test('sorts by environment, then by label', () async {
+    DbConnection named(String name, Environment environment) => DbConnection(
+      id: name,
+      name: name,
+      host: 'h',
+      port: 1,
+      user: 'u',
+      password: '',
+      environment: environment,
+    );
+    final viewModel = ConnectionListViewModel(
+      ConnectionStorage(),
+      FakeMysqlService(),
+    );
+    await viewModel.save(named('a', Environment.development));
+    await viewModel.save(named('c', Environment.production));
+    await viewModel.save(named('B', Environment.production));
+    expect(viewModel.connections.map((c) => c.name), ['B', 'c', 'a']);
+  });
+
+  test('relativeTime', () {
+    final now = DateTime(2026, 1, 10, 12);
+    String ago(Duration d) => relativeTime(now.subtract(d), now: now);
+    expect(ago(const Duration(seconds: 59)), 'ahora');
+    expect(ago(const Duration(minutes: 2)), 'hace 2 min');
+    expect(ago(const Duration(minutes: 60)), 'hace 1 h');
+    expect(ago(const Duration(hours: 24)), 'ayer');
+    expect(ago(const Duration(hours: 48)), 'hace 2 días');
+  });
+
+  testWidgets('form: test result, stale results, database and environment', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('Nueva conexión'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('Host / IP')), 'good');
+    await tester.enterText(find.byKey(const ValueKey('Usuario')), 'root');
+    await tester.tap(find.text('Probar conexión'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(RegExp(r'Conectado \(\d+ ms\)')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('Host / IP')), 'bad');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Conectado'), findsNothing);
+    await tester.tap(find.text('Probar conexión'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('refused'), findsOneWidget);
+
+    final database = find.byKey(const ValueKey('Base de datos por defecto'));
+    await tester.ensureVisible(database);
+    await tester.enterText(database, 'shop');
+    await tester.ensureVisible(find.byTooltip('Pruebas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pruebas'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    final saved = (await ConnectionStorage().loadAll()).single;
+    expect(saved.database, 'shop');
+    expect(saved.environment, Environment.testing);
+  });
+
+  test('a test still running is ignored after reset or dispose', () async {
+    final service = PendingMysqlService();
+    final viewModel = ConnectionViewModel(service);
+    final first = viewModel.connect(_connection('1', 'good'));
+    viewModel.reset();
+    service.pending.complete();
+    await first;
+    expect(viewModel.isSuccess, isFalse);
+    expect(viewModel.isLoading, isFalse);
+
+    service.pending = Completer();
+    final second = viewModel.connect(_connection('1', 'good'));
+    viewModel.dispose();
+    service.pending.complete();
+    await second;
+  });
+
+  testWidgets('edits in place and deletes', (tester) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    await pumpApp(tester);
+
+    await tester.tap(find.byTooltip('Opciones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Editar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('Host / IP')), 'other');
+    await tester.ensureVisible(find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    final saved = (await ConnectionStorage().loadAll()).single;
+    expect(saved.toJson(), _connection('1', 'other').toJson());
+
+    await tester.tap(find.byTooltip('Eliminar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar'));
+    await tester.pumpAndSettle();
+    expect(find.text('No hay conexiones guardadas'), findsOneWidget);
+    expect(await ConnectionStorage().loadAll(), isEmpty);
   });
 }
