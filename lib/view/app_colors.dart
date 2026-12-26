@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:myclientdb/model/db_connection.dart';
 
 abstract final class AppColors {
   static const background = Color(0xFFF6F8FA);
@@ -10,4 +11,14 @@ abstract final class AppColors {
   static const red = Color(0xFFCF222E);
   static const amber = Color(0xFF9A6700);
   static const green = Color(0xFF1A7F37);
+  static const teal = Color(0xFF0E7490);
+}
+
+extension EnvironmentColor on Environment {
+  Color get color => switch (this) {
+    Environment.production => AppColors.red,
+    Environment.staging => AppColors.amber,
+    Environment.development => AppColors.green,
+    Environment.testing => AppColors.teal,
+  };
 }

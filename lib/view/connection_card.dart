@@ -24,12 +24,6 @@ class ConnectionCard extends StatelessWidget {
     required this.onDelete,
   });
 
-  Color get _environmentColor => switch (connection.environment) {
-    Environment.production => AppColors.red,
-    Environment.staging => AppColors.amber,
-    Environment.development => AppColors.green,
-  };
-
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -72,7 +66,7 @@ class ConnectionCard extends StatelessWidget {
           width: 22,
           height: 22,
           decoration: BoxDecoration(
-            color: _environmentColor,
+            color: connection.environment.color,
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.dotRing, width: 4.5),
           ),

@@ -1,7 +1,8 @@
 enum Environment {
   production('Producción'),
   staging('Staging'),
-  development('Desarrollo');
+  development('Desarrollo'),
+  testing('Pruebas');
 
   final String label;
   const Environment(this.label);
