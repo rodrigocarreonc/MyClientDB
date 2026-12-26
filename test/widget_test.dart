@@ -6,9 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myclientdb/main.dart';
 import 'package:myclientdb/model/connection_storage.dart';
 import 'package:myclientdb/model/db_connection.dart';
-import 'package:myclientdb/model/db_table.dart';
 import 'package:myclientdb/model/mysql_service.dart';
-import 'package:myclientdb/view/approx_rows.dart';
 import 'package:myclientdb/view/relative_time.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
@@ -38,10 +36,10 @@ class FakeSession implements MysqlSession {
   Future<List<String>> databases() async => ['app', 'other'];
 
   @override
-  Future<List<DbTable>> tables(String database) async {
+  Future<List<String>> tables(String database) async {
     if (broken) throw Exception('gone away');
     return database == 'app'
-        ? const [DbTable('users', 1234), DbTable('active_users', null), DbTable('invoices', 45)]
+        ? ['users', 'active_users', 'invoices']
         : const [];
   }
 
@@ -253,8 +251,6 @@ void main() {
     await tester.tap(find.text('DB 1'));
     await tester.pumpAndSettle();
     expect(find.text('TABLAS (3)'), findsOneWidget);
-    expect(find.text('~1.2k'), findsOneWidget);
-    expect(find.text('Vista'), findsOneWidget);
     expect((await ConnectionStorage().loadAll()).single.lastConnectedAt, isNotNull);
 
     await tester.enterText(find.byType(TextField), 'USERS');
@@ -298,13 +294,6 @@ void main() {
     service.pending.complete();
     await connecting;
     expect(service.session.closed, isTrue);
-  });
-
-  test('approxRows', () {
-    expect(
-      [0, 999, 1000, 8449, 999949, 999950, 8400000, 2000000000].map(approxRows),
-      ['~0', '~999', '~1k', '~8.4k', '~999.9k', '~1M', '~8.4M', '~2B'],
-    );
   });
 
   testWidgets('edits in place and deletes', (tester) async {

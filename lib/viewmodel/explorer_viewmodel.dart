@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:myclientdb/model/db_connection.dart';
-import 'package:myclientdb/model/db_table.dart';
 import 'package:myclientdb/model/mysql_service.dart';
 import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
 
@@ -18,7 +17,7 @@ class ExplorerViewModel extends ChangeNotifier {
   int? latencyMs;
   List<String> databases = [];
   late String? database = connection.database.isEmpty ? null : connection.database;
-  List<DbTable> tables = [];
+  List<String> tables = [];
   MysqlSession? _session;
   bool _disposed = false;
 

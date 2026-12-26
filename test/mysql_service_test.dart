@@ -55,8 +55,6 @@ void main() {
       await db.connect();
       await db.execute('CREATE OR REPLACE VIEW a_view AS SELECT 1');
       await db.execute('CREATE TABLE IF NOT EXISTS users (id INT PRIMARY KEY)');
-      await db.execute('REPLACE INTO users VALUES (1), (2), (3)');
-      await db.execute('ANALYZE TABLE users');
       await db.close();
 
       final session = await MysqlService().open(
@@ -70,11 +68,7 @@ void main() {
       );
       addTearDown(session.close);
       expect(await session.databases(), contains('app_test'));
-      final tables = await session.tables('app_test');
-      expect(tables.map((t) => (t.name, t.approxRows)), [
-        ('a_view', null),
-        ('users', 3),
-      ]);
+      expect(await session.tables('app_test'), ['a_view', 'users']);
       expect(await session.tables("it's \\ missing"), isEmpty);
     });
   }, skip: host == null ? 'MYSQL_TEST_HOST is not set' : false);

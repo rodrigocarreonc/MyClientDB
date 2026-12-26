@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:myclientdb/model/db_connection.dart';
-import 'package:myclientdb/model/db_table.dart';
 import 'package:myclientdb/view/app_colors.dart';
-import 'package:myclientdb/view/approx_rows.dart';
 import 'package:myclientdb/view/shared_widgets.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:provider/provider.dart';
@@ -202,19 +200,14 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     final query = _query.trim().toLowerCase();
     final visible = [
       for (final table in _viewModel.tables)
-        if (table.name.toLowerCase().contains(query)) table,
+        if (table.toLowerCase().contains(query)) table,
     ];
     return Column(
       children: [
-        Padding(
+        Container(
+          alignment: Alignment.centerLeft,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('TABLAS (${visible.length})', style: _headingStyle),
-              const Text('FILAS APROX.', style: _headingStyle),
-            ],
-          ),
+          child: Text('TABLAS (${visible.length})', style: _headingStyle),
         ),
         Expanded(
           child: visible.isEmpty
@@ -231,7 +224,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     );
   }
 
-  Widget _buildTable(DbTable table) => Card(
+  Widget _buildTable(String name) => Card(
     margin: const EdgeInsets.only(bottom: 8),
     color: Colors.white,
     surfaceTintColor: Colors.transparent,
@@ -242,26 +235,16 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     ),
     child: Padding(
       padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              const Icon(Icons.table_chart_outlined, size: 20, color: AppColors.blue),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  table.name,
-                  overflow: TextOverflow.ellipsis,
-                  style: _codeStyle,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            table.approxRows == null ? 'Vista' : approxRows(table.approxRows!),
-            style: _codeStyle.copyWith(fontSize: 13, color: AppColors.muted),
+          const Icon(Icons.table_chart_outlined, size: 20, color: AppColors.blue),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              name,
+              overflow: TextOverflow.ellipsis,
+              style: _codeStyle,
+            ),
           ),
         ],
       ),

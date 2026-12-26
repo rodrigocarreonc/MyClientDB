@@ -1,5 +1,4 @@
 import 'package:myclientdb/model/db_connection.dart';
-import 'package:myclientdb/model/db_table.dart';
 import 'package:mysql_client/mysql_client.dart';
 
 const _timeout = Duration(seconds: 10);
@@ -45,16 +44,13 @@ class MysqlSession {
     return [for (final row in result.rows) row.colAt(0)!];
   }
 
-  Future<List<DbTable>> tables(String database) async {
+  Future<List<String>> tables(String database) async {
     final result = await _query(
-      'SELECT TABLE_NAME, TABLE_ROWS FROM information_schema.TABLES '
+      'SELECT TABLE_NAME FROM information_schema.TABLES '
       'WHERE TABLE_SCHEMA = :database ORDER BY TABLE_NAME',
       {'database': database},
     );
-    return [
-      for (final row in result.rows)
-        DbTable(row.colAt(0)!, int.tryParse(row.colAt(1) ?? '')),
-    ];
+    return [for (final row in result.rows) row.colAt(0)!];
   }
 
   Future<IResultSet> _query(String sql, [Map<String, dynamic>? params]) {
