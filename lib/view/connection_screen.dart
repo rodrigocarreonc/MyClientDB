@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/view/app_colors.dart';
+import 'package:myclientdb/view/shared_widgets.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:provider/provider.dart';
 
@@ -104,18 +105,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         leading: Padding(
           padding: const EdgeInsets.only(left: 20),
           child: Center(
-            child: IconButton.outlined(
+            child: OutlinedIconButton(
               tooltip: 'Cerrar',
+              icon: Icons.close,
               onPressed: () => Navigator.pop(context),
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.muted,
-                side: const BorderSide(color: AppColors.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              icon: const Icon(Icons.close, size: 20),
             ),
           ),
         ),

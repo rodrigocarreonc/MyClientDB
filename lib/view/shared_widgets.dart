@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+import 'package:myclientdb/view/app_colors.dart';
+
+/// Square outlined button used in the app bars.
+class OutlinedIconButton extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const OutlinedIconButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => IconButton.outlined(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    style: IconButton.styleFrom(
+      backgroundColor: Colors.white,
+      foregroundColor: AppColors.muted,
+      side: const BorderSide(color: AppColors.border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    ),
+    icon: Icon(icon, size: 20),
+  );
+}
+
+class SearchField extends StatelessWidget {
+  final String hint;
+  final bool autofocus;
+  final ValueChanged<String> onChanged;
+
+  const SearchField({
+    super.key,
+    required this.hint,
+    this.autofocus = false,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: const BorderSide(color: AppColors.border),
+    );
+    return TextField(
+      autofocus: autofocus,
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: AppColors.muted),
+        prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.muted),
+        filled: true,
+        fillColor: Colors.white,
+        isDense: true,
+        border: border,
+        enabledBorder: border,
+      ),
+    );
+  }
+}
