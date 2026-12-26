@@ -3,6 +3,8 @@ import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/view/app_colors.dart';
 import 'package:myclientdb/view/connection_card.dart';
 import 'package:myclientdb/view/connection_screen.dart';
+import 'package:myclientdb/view/explorer_screen.dart';
+import 'package:myclientdb/view/shared_widgets.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:provider/provider.dart';
 
@@ -99,18 +101,10 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 20),
-            child: IconButton.outlined(
+            child: OutlinedIconButton(
               tooltip: _showSearch ? 'Ocultar búsqueda' : 'Buscar',
+              icon: Icons.search,
               onPressed: _toggleSearch,
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.muted,
-                side: const BorderSide(color: AppColors.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              icon: const Icon(Icons.search, size: 22),
             ),
           ),
         ],
@@ -131,29 +125,14 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
     );
   }
 
-  Widget _buildSearch() {
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: AppColors.border),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-      child: TextField(
-        autofocus: true,
-        onChanged: (v) => setState(() => _query = v),
-        decoration: InputDecoration(
-          hintText: 'Buscar alias o host...',
-          hintStyle: const TextStyle(color: AppColors.muted),
-          prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.muted),
-          filled: true,
-          fillColor: Colors.white,
-          isDense: true,
-          border: border,
-          enabledBorder: border,
-        ),
-      ),
-    );
-  }
+  Widget _buildSearch() => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+    child: SearchField(
+      hint: 'Buscar alias o host...',
+      autofocus: true,
+      onChanged: (v) => setState(() => _query = v),
+    ),
+  );
 
   Widget _buildList(BuildContext context, ConnectionListViewModel viewModel) {
     if (viewModel.isLoading) {
@@ -186,6 +165,12 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
             connection: connection,
             tester: viewModel.testerFor(connection.id),
             expanded: _expandedId == connection.id,
+            onOpen: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ExplorerScreen(connection: connection),
+              ),
+            ),
             onToggle: () => setState(
               () => _expandedId = _expandedId == connection.id ? null : connection.id,
             ),

@@ -3,6 +3,7 @@ import 'package:myclientdb/model/connection_storage.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
 import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
+import 'package:myclientdb/viewmodel/explorer_viewmodel.dart';
 
 class ConnectionListViewModel extends ChangeNotifier {
   final ConnectionStorage _storage;
@@ -15,6 +16,12 @@ class ConnectionListViewModel extends ChangeNotifier {
   final _testers = <String, ConnectionViewModel>{};
 
   ConnectionViewModel newTester() => ConnectionViewModel(_mysqlService);
+
+  ExplorerViewModel newExplorer(DbConnection connection) => ExplorerViewModel(
+    connection,
+    _mysqlService,
+    () => _markConnected(connection),
+  );
 
   /// Kept here, not in the list tile, so results survive scrolling.
   ConnectionViewModel testerFor(String id) =>
@@ -34,14 +41,18 @@ class ConnectionListViewModel extends ChangeNotifier {
   Future<void> test(DbConnection connection) async {
     final tester = testerFor(connection.id);
     await tester.connect(connection);
+    if (tester.isSuccess) await _markConnected(connection);
+  }
+
+  Future<void> _markConnected(DbConnection connection) async {
     // Edited or deleted meanwhile: saving would bring the old one back.
-    if (!tester.isSuccess || !connections.contains(connection)) return;
+    if (!connections.contains(connection)) return;
     connection.lastConnectedAt = DateTime.now();
     notifyListeners();
     try {
       await _storage.save(connection);
     } catch (e) {
-      // Only the date is lost; the test itself succeeded.
+      // Only the date is lost; the connection itself succeeded.
       debugPrint('Could not save the last connection date: $e');
     }
   }

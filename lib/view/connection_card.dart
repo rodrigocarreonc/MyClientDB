@@ -8,6 +8,7 @@ class ConnectionCard extends StatelessWidget {
   final DbConnection connection;
   final ConnectionViewModel tester;
   final bool expanded;
+  final VoidCallback onOpen;
   final VoidCallback onToggle;
   final VoidCallback onEdit;
   final VoidCallback onTest;
@@ -18,6 +19,7 @@ class ConnectionCard extends StatelessWidget {
     required this.connection,
     required this.tester,
     required this.expanded,
+    required this.onOpen,
     required this.onToggle,
     required this.onEdit,
     required this.onTest,
@@ -37,7 +39,7 @@ class ConnectionCard extends StatelessWidget {
         side: const BorderSide(color: AppColors.border),
       ),
       child: InkWell(
-        onTap: onToggle,
+        onTap: onOpen,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
           child: ListenableBuilder(
