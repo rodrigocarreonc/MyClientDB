@@ -1,30 +1,94 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:myclientdb/main.dart';
+import 'package:myclientdb/model/connection_storage.dart';
+import 'package:myclientdb/model/db_connection.dart';
+import 'package:myclientdb/model/mysql_service.dart';
+
+/// Only the host "good" accepts connections.
+class FakeMysqlService extends MysqlService {
+  @override
+  Future<void> testConnection(DbConnection connection) async {
+    if (connection.host != 'good') throw Exception('refused');
+  }
+}
+
+DbConnection _connection(String id, String host) => DbConnection(
+  id: id,
+  name: 'DB $id',
+  host: host,
+  port: 3307,
+  user: 'root',
+  password: 'secret',
+  secure: false,
+);
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  Future<void> pumpApp(WidgetTester tester) async {
+    await tester.pumpWidget(MyApp(mysqlService: FakeMysqlService()));
+    await tester.pumpAndSettle();
+  }
 
-    // Tap the '+' icon and trigger a frame.
+  testWidgets('validates, then saves a new connection', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('No hay conexiones guardadas'), findsOneWidget);
+
     await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Puerto'), 'abc');
+    await tester.ensureVisible(find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Puerto inválido'), findsOneWidget);
+    expect(find.text('Campo obligatorio'), findsNWidgets(2));
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Host'), 'good');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Puerto'), '3306');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Usuario'), 'root');
+    await tester.ensureVisible(find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('root@good:3306'), findsOneWidget);
+    expect(await ConnectionStorage().loadAll(), hasLength(1));
+  });
+
+  testWidgets('tests each saved connection separately', (tester) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    await ConnectionStorage().save(_connection('2', 'bad'));
+    await pumpApp(tester);
+
+    await tester.tap(find.byIcon(Icons.play_arrow).first);
+    await tester.pumpAndSettle();
+    expect(find.text('¡Conexión Exitosa!'), findsOneWidget);
+    expect(find.textContaining('refused'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.play_arrow).last);
+    await tester.pumpAndSettle();
+    expect(find.text('¡Conexión Exitosa!'), findsOneWidget);
+    expect(find.textContaining('refused'), findsOneWidget);
+  });
+
+  testWidgets('edits in place and deletes', (tester) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    await pumpApp(tester);
+
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Host'), 'other');
+    await tester.ensureVisible(find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    final saved = (await ConnectionStorage().loadAll()).single;
+    expect(saved.toJson(), _connection('1', 'other').toJson());
+
+    await tester.tap(find.byIcon(Icons.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar'));
+    await tester.pumpAndSettle();
+    expect(find.text('No hay conexiones guardadas'), findsOneWidget);
+    expect(await ConnectionStorage().loadAll(), isEmpty);
   });
 }
