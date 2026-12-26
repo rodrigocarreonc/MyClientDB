@@ -1,0 +1,56 @@
+name: Flutter checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Keep in sync with android-build.yml.
+  FLUTTER_VERSION: '3.47.6'
+
+jobs:
+  # ==========================================
+  # ANÁLISIS ESTÁTICO Y PRUEBAS
+  # ==========================================
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_DATABASE: app_test
+        ports:
+          - 3306:3306
+        # -h127.0.0.1: the image's temporary setup server only listens on the socket.
+        options: >-
+          --health-cmd="mysqladmin ping -h127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+        env:
+          MYSQL_TEST_HOST: 127.0.0.1
