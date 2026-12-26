@@ -128,7 +128,7 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
               () => _expandedId = _expandedId == connection.id ? null : connection.id,
             ),
             onEdit: () => _openForm(context, connection),
-            onTest: () => viewModel.testerFor(connection.id).connect(connection),
+            onTest: () => viewModel.test(connection),
             onDelete: () => _confirmDelete(context, connection),
           ),
       ],

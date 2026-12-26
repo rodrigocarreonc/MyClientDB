@@ -5,6 +5,7 @@ import 'package:myclientdb/main.dart';
 import 'package:myclientdb/model/connection_storage.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/view/relative_time.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 
 /// Only the host "good" accepts connections.
@@ -68,6 +69,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('¡Conexión Exitosa!'), findsOneWidget);
     expect(find.textContaining('refused'), findsNothing);
+    expect(find.text('ahora'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Opciones').last);
     await tester.pumpAndSettle();
@@ -75,6 +77,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('¡Conexión Exitosa!'), findsOneWidget);
     expect(find.textContaining('refused'), findsOneWidget);
+
+    final saved = {
+      for (final c in await ConnectionStorage().loadAll()) c.id: c,
+    };
+    expect(saved['1']!.lastConnectedAt, isNotNull);
+    expect(saved['2']!.lastConnectedAt, isNull);
   });
 
   test('sorts by environment, then by label', () async {
@@ -95,6 +103,16 @@ void main() {
     await viewModel.save(named('c', Environment.production));
     await viewModel.save(named('B', Environment.production));
     expect(viewModel.connections.map((c) => c.name), ['B', 'c', 'a']);
+  });
+
+  test('relativeTime', () {
+    final now = DateTime(2026, 1, 10, 12);
+    String ago(Duration d) => relativeTime(now.subtract(d), now: now);
+    expect(ago(const Duration(seconds: 59)), 'ahora');
+    expect(ago(const Duration(minutes: 2)), 'hace 2 min');
+    expect(ago(const Duration(minutes: 60)), 'hace 1 h');
+    expect(ago(const Duration(hours: 24)), 'ayer');
+    expect(ago(const Duration(hours: 48)), 'hace 2 días');
   });
 
   testWidgets('edits in place and deletes', (tester) async {

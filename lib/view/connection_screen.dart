@@ -42,6 +42,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     if (!_formKey.currentState!.validate()) return null;
     final host = _hostController.text.trim();
     final port = int.parse(_portController.text);
+    final previous = widget.connection;
+    final sameServer = previous?.host == host && previous?.port == port;
     return DbConnection(
       id: _id,
       name: _nameController.text.trim(),
@@ -51,6 +53,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       password: _passController.text,
       secure: _secure,
       environment: _environment,
+      lastConnectedAt: sameServer ? previous?.lastConnectedAt : null,
     );
   }
 

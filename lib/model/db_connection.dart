@@ -17,6 +17,9 @@ class DbConnection {
   final bool secure;
   final Environment environment;
 
+  /// Last successful test of the saved connection.
+  DateTime? lastConnectedAt;
+
   DbConnection({
     required this.id,
     this.name = '',
@@ -26,6 +29,7 @@ class DbConnection {
     required this.password,
     this.secure = true,
     this.environment = Environment.development,
+    this.lastConnectedAt,
   });
 
   String get label => name.isEmpty ? '$user@$host' : name;
@@ -38,10 +42,11 @@ class DbConnection {
       user = json['user'],
       password = json['password'],
       secure = json['secure'],
-      // Absent in connections saved before this field existed.
+      // Absent in connections saved before these fields existed.
       environment = Environment.values.byName(
         json['environment'] ?? Environment.development.name,
-      );
+      ),
+      lastConnectedAt = DateTime.tryParse(json['lastConnectedAt'] ?? '');
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -52,5 +57,6 @@ class DbConnection {
     'password': password,
     'secure': secure,
     'environment': environment.name,
+    'lastConnectedAt': lastConnectedAt?.toUtc().toIso8601String(),
   };
 }

@@ -31,6 +31,21 @@ class ConnectionListViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> test(DbConnection connection) async {
+    final tester = testerFor(connection.id);
+    await tester.connect(connection);
+    // Edited or deleted meanwhile: saving would bring the old one back.
+    if (!tester.isSuccess || !connections.contains(connection)) return;
+    connection.lastConnectedAt = DateTime.now();
+    notifyListeners();
+    try {
+      await _storage.save(connection);
+    } catch (e) {
+      // Only the date is lost; the test itself succeeded.
+      debugPrint('Could not save the last connection date: $e');
+    }
+  }
+
   /// Adds the connection, or replaces the one with the same id.
   Future<void> save(DbConnection connection) async {
     await _storage.save(connection);

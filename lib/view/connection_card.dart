@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/view/app_colors.dart';
+import 'package:myclientdb/view/relative_time.dart';
 import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
 
 class ConnectionCard extends StatelessWidget {
@@ -116,6 +117,12 @@ class ConnectionCard extends StatelessWidget {
       Row(
         children: [
           _buildSslBadge(),
+          const SizedBox(width: 10),
+          if (connection.lastConnectedAt != null)
+            Text(
+              relativeTime(connection.lastConnectedAt!),
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+            ),
         ],
       ),
       if (tester.isSuccess)
