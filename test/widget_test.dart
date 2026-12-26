@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,7 @@ import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
 import 'package:myclientdb/view/relative_time.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
+import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
 
 /// Only the host "good" accepts connections.
 class FakeMysqlService extends MysqlService {
@@ -14,6 +17,13 @@ class FakeMysqlService extends MysqlService {
   Future<void> testConnection(DbConnection connection) async {
     if (connection.host != 'good') throw Exception('refused');
   }
+}
+
+class PendingMysqlService extends MysqlService {
+  var pending = Completer<void>();
+
+  @override
+  Future<void> testConnection(DbConnection connection) => pending.future;
 }
 
 DbConnection _connection(String id, String host) => DbConnection(
@@ -137,6 +147,23 @@ void main() {
     expect(ago(const Duration(minutes: 60)), 'hace 1 h');
     expect(ago(const Duration(hours: 24)), 'ayer');
     expect(ago(const Duration(hours: 48)), 'hace 2 días');
+  });
+
+  test('a test still running is ignored after reset or dispose', () async {
+    final service = PendingMysqlService();
+    final viewModel = ConnectionViewModel(service);
+    final first = viewModel.connect(_connection('1', 'good'));
+    viewModel.reset();
+    service.pending.complete();
+    await first;
+    expect(viewModel.isSuccess, isFalse);
+    expect(viewModel.isLoading, isFalse);
+
+    service.pending = Completer();
+    final second = viewModel.connect(_connection('1', 'good'));
+    viewModel.dispose();
+    service.pending.complete();
+    await second;
   });
 
   testWidgets('edits in place and deletes', (tester) async {

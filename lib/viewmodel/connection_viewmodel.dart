@@ -12,31 +12,47 @@ class ConnectionViewModel extends ChangeNotifier {
   bool isLoading = false;
   String? errorMessage;
   bool isSuccess = false;
-  bool _disposed = false;
+  int? latencyMs;
+  int _run = 0;
 
   Future<void> connect(DbConnection connection) async {
+    reset();
+    final run = _run;
     isLoading = true;
-    errorMessage = null;
-    isSuccess = false;
     notifyListeners();
+
+    final stopwatch = Stopwatch()..start();
+    String? error;
 
     try {
       await _mysqlService.testConnection(connection);
-      isSuccess = true;
     } on TimeoutException {
-      errorMessage = "Tiempo de espera agotado. Verifica el host, el puerto o el firewall.";
+      error = "Tiempo de espera agotado. Verifica el host, el puerto o el firewall.";
     } catch (e) {
-      errorMessage = "Error de conexión: $e";
+      error = "Error de conexión: $e";
     }
 
+    // The form was edited or closed while the test was running.
+    if (run != _run) return;
     isLoading = false;
-    // The form can be closed while its test is still running.
-    if (!_disposed) notifyListeners();
+    errorMessage = error;
+    isSuccess = error == null;
+    latencyMs = stopwatch.elapsedMilliseconds;
+    notifyListeners();
+  }
+
+  /// Clears the result and ignores any test still running.
+  void reset() {
+    _run++;
+    isLoading = false;
+    errorMessage = null;
+    isSuccess = false;
+    notifyListeners();
   }
 
   @override
   void dispose() {
-    _disposed = true;
+    _run++;
     super.dispose();
   }
 }
