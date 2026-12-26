@@ -14,6 +14,8 @@ class ConnectionListScreen extends StatefulWidget {
 }
 
 class _ConnectionListScreenState extends State<ConnectionListScreen> {
+  bool _showSearch = true;
+  String _query = '';
   String? _expandedId;
 
   void _openForm(BuildContext context, [DbConnection? connection]) {
@@ -58,6 +60,12 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
     }
   }
 
+  void _toggleSearch() => setState(() {
+    _showSearch = !_showSearch;
+    // A hidden filter would make connections look lost.
+    _query = '';
+  });
+
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<ConnectionListViewModel>();
@@ -88,6 +96,24 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
               ),
           ],
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 20),
+            child: IconButton.outlined(
+              tooltip: _showSearch ? 'Ocultar búsqueda' : 'Buscar',
+              onPressed: _toggleSearch,
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppColors.muted,
+                side: const BorderSide(color: AppColors.border),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              icon: const Icon(Icons.search, size: 22),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openForm(context),
@@ -96,7 +122,35 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
         foregroundColor: Colors.white,
         child: const Icon(Icons.add, size: 28),
       ),
-      body: _buildList(context, viewModel),
+      body: Column(
+        children: [
+          if (_showSearch) _buildSearch(),
+          Expanded(child: _buildList(context, viewModel)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearch() {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: const BorderSide(color: AppColors.border),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: TextField(
+        onChanged: (v) => setState(() => _query = v),
+        decoration: InputDecoration(
+          hintText: 'Buscar alias o host...',
+          hintStyle: const TextStyle(color: AppColors.muted),
+          prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.muted),
+          filled: true,
+          fillColor: Colors.white,
+          isDense: true,
+          border: border,
+          enabledBorder: border,
+        ),
+      ),
     );
   }
 
@@ -104,12 +158,19 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
     if (viewModel.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (viewModel.connections.isEmpty) {
+    final query = _query.trim().toLowerCase();
+    final visible = viewModel.connections.where(
+      (c) =>
+          c.label.toLowerCase().contains(query) ||
+          c.host.toLowerCase().contains(query),
+    );
+    if (visible.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Text(
-            viewModel.errorMessage ?? 'No hay conexiones guardadas',
+            viewModel.errorMessage ??
+                (query.isEmpty ? 'No hay conexiones guardadas' : 'Sin resultados'),
           ),
         ),
       );
@@ -118,7 +179,7 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
       // Bottom space keeps the last card clear of the floating button.
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
       children: [
-        for (final connection in viewModel.connections)
+        for (final connection in visible)
           ConnectionCard(
             key: ValueKey(connection.id),
             connection: connection,

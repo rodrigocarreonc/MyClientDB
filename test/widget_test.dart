@@ -85,6 +85,30 @@ void main() {
     expect(saved['2']!.lastConnectedAt, isNull);
   });
 
+  testWidgets('filters by alias or host; hiding the search clears it', (
+    tester,
+  ) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    await ConnectionStorage().save(_connection('2', 'bad'));
+    await pumpApp(tester);
+    expect(find.text('2 servidores guardados'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'GOOD');
+    await tester.pump();
+    expect(find.text('DB 1'), findsOneWidget);
+    expect(find.text('DB 2'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'db 2');
+    await tester.pump();
+    expect(find.text('DB 1'), findsNothing);
+    expect(find.text('DB 2'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Ocultar búsqueda'));
+    await tester.pumpAndSettle();
+    expect(find.text('DB 1'), findsOneWidget);
+    expect(find.text('DB 2'), findsOneWidget);
+  });
+
   test('sorts by environment, then by label', () async {
     DbConnection named(String name, Environment environment) => DbConnection(
       id: name,
