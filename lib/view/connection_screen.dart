@@ -30,6 +30,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   bool _showPassword = false;
   bool _isSaving = false;
 
+  AppColors get _colors => AppColors.of(context);
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -101,7 +103,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         titleSpacing: 16,
         centerTitle: false,
         scrolledUnderElevation: 0,
-        shape: const Border(bottom: BorderSide(color: AppColors.border)),
+        shape: Border(bottom: BorderSide(color: _colors.border)),
         leading: Padding(
           padding: const EdgeInsets.only(left: 20),
           child: Center(
@@ -114,10 +116,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         ),
         title: Text(
           widget.connection == null ? 'Nueva Conexión' : 'Editar Conexión',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: AppColors.text,
+            color: _colors.text,
           ),
         ),
       ),
@@ -179,7 +181,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined,
               size: 20,
-              color: AppColors.muted,
+              color: _colors.muted,
             ),
           ),
         ),
@@ -195,7 +197,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     TextEditingController controller, {
     bool code = true,
     String? hint,
-    Color fillColor = Colors.white,
+    Color? fillColor,
     TextInputType? keyboardType,
     bool obscureText = false,
     Widget? suffixIcon,
@@ -203,7 +205,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   }) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: BorderSide(color: _colors.border),
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -224,17 +226,17 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               validator: validator,
               style: TextStyle(
                 fontSize: 15,
-                color: AppColors.text,
+                color: _colors.text,
                 fontFamily: code ? 'monospace' : null,
                 fontFamilyFallback: code ? const ['Menlo'] : null,
               ),
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: const TextStyle(color: AppColors.muted),
+                hintStyle: TextStyle(color: _colors.muted),
                 errorMaxLines: 2,
                 suffixIcon: suffixIcon,
                 filled: true,
-                fillColor: fillColor,
+                fillColor: fillColor ?? _colors.surface,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -251,11 +253,11 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   }
 
   Widget _buildAdvancedOptions() => Material(
-    color: Colors.white,
+    color: _colors.surface,
     clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
-      side: const BorderSide(color: AppColors.border),
+      side: BorderSide(color: _colors.border),
     ),
     child: ExpansionTile(
       initiallyExpanded: true,
@@ -264,29 +266,29 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       shape: const Border(),
       collapsedShape: const Border(),
       dense: true,
-      iconColor: AppColors.muted,
-      collapsedIconColor: AppColors.muted,
-      title: const Text(
+      iconColor: _colors.muted,
+      collapsedIconColor: _colors.muted,
+      title: Text(
         'Opciones avanzadas',
         style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w500,
-          color: AppColors.text,
+          color: _colors.text,
         ),
       ),
       children: [
-        const Divider(height: 1, color: AppColors.border),
+        Divider(height: 1, color: _colors.border),
         SwitchListTile(
-          title: const Text(
+          title: Text(
             'SSL / TLS',
-            style: TextStyle(fontSize: 15, color: AppColors.text),
+            style: TextStyle(fontSize: 15, color: _colors.text),
           ),
-          subtitle: const Text(
+          subtitle: Text(
             'Cifrar tráfico remoto',
-            style: TextStyle(fontSize: 13, color: AppColors.muted),
+            style: TextStyle(fontSize: 13, color: _colors.muted),
           ),
-          activeThumbColor: Colors.white,
-          activeTrackColor: AppColors.green,
+          activeThumbColor: _colors.onAccent,
+          activeTrackColor: _colors.green,
           value: _secure,
           onChanged: (v) {
             setState(() => _secure = v);
@@ -299,7 +301,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             'Base de datos por defecto',
             _databaseController,
             hint: 'Opcional',
-            fillColor: AppColors.background,
+            fillColor: _colors.background,
           ),
         ),
       ],
@@ -338,14 +340,14 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-              color: selected ? AppColors.blue : Colors.transparent,
+              color: selected ? _colors.blue : Colors.transparent,
               width: 2,
             ),
           ),
           child: DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: environment.color.withValues(alpha: selected ? 1 : 0.75),
+              color: environment.colorIn(_colors).withValues(alpha: selected ? 1 : 0.75),
             ),
           ),
         ),
@@ -354,9 +356,9 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   }
 
   Widget _buildBottomBar() => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: AppColors.background,
-      border: Border(top: BorderSide(color: AppColors.border)),
+    decoration: BoxDecoration(
+      color: _colors.background,
+      border: Border(top: BorderSide(color: _colors.border)),
     ),
     child: SafeArea(
       top: false,
@@ -375,7 +377,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     _tester.errorMessage!,
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppColors.red),
+                    style: TextStyle(color: _colors.red),
                   ),
                 ),
               Row(
@@ -407,8 +409,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     style: OutlinedButton.styleFrom(
       minimumSize: const Size.fromHeight(48),
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      foregroundColor: _tester.isSuccess ? AppColors.green : AppColors.text,
-      side: const BorderSide(color: AppColors.border),
+      foregroundColor: _tester.isSuccess ? _colors.green : _colors.text,
+      side: BorderSide(color: _colors.border),
       shape: _buttonShape,
       textStyle: _buttonTextStyle,
     ),
@@ -434,10 +436,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           ),
   );
 
-  static const _labelStyle = TextStyle(
+  TextStyle get _labelStyle => TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w500,
-    color: AppColors.muted,
+    color: _colors.muted,
   );
   static const _buttonTextStyle = TextStyle(
     fontSize: 15,

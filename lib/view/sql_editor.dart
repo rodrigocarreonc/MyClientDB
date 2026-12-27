@@ -44,29 +44,30 @@ class SqlController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
+    final colors = AppColors.of(context);
     final spans = <TextSpan>[];
     var end = 0;
     for (final token in sqlToken.allMatches(text)) {
       spans.add(TextSpan(text: text.substring(end, token.start)));
-      spans.add(TextSpan(text: token[0], style: _styleOf(token)));
+      spans.add(TextSpan(text: token[0], style: _styleOf(token, colors)));
       end = token.end;
     }
     spans.add(TextSpan(text: text.substring(end)));
     return TextSpan(style: style, children: spans);
   }
 
-  TextStyle? _styleOf(RegExpMatch token) {
+  TextStyle? _styleOf(RegExpMatch token, AppColors colors) {
     if (token.namedGroup('comment') != null) {
-      return const TextStyle(color: AppColors.muted);
+      return TextStyle(color: colors.muted);
     }
     if (token.namedGroup('string') != null) {
-      return const TextStyle(color: AppColors.green);
+      return TextStyle(color: colors.green);
     }
     if (token.namedGroup('number') != null) {
-      return const TextStyle(color: AppColors.blue);
+      return TextStyle(color: colors.blue);
     }
     return _keywords.contains(token[0]!.toUpperCase())
-        ? const TextStyle(color: AppColors.red, fontWeight: FontWeight.w600)
+        ? TextStyle(color: colors.red, fontWeight: FontWeight.w600)
         : null;
   }
 
@@ -144,7 +145,6 @@ class SqlEditor extends StatelessWidget {
     fontFamilyFallback: ['Menlo'],
     fontSize: 14,
     height: 1.7,
-    color: AppColors.text,
   );
   // Same height for every line, whatever characters it has.
   static final _strut = StrutStyle.fromTextStyle(_style, forceStrutHeight: true);
@@ -152,6 +152,7 @@ class SqlEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final colors = AppColors.of(context);
       final lineHeight = MediaQuery.textScalerOf(context).scale(14) * 1.7;
       // Fills the space, so that tapping anywhere starts typing.
       final minLines = ((constraints.maxHeight - 2 * _padding) / lineHeight).floor();
@@ -171,7 +172,7 @@ class SqlEditor extends StatelessWidget {
                         for (var i = 1; i <= '\n'.allMatches(controller.text).length + 1; i++) i,
                       ].join('\n'),
                       textAlign: TextAlign.center,
-                      style: _style,
+                      style: _style.copyWith(color: colors.text),
                       strutStyle: _strut,
                     ),
                   ),
@@ -180,8 +181,8 @@ class SqlEditor extends StatelessWidget {
             ),
             Expanded(
               child: Container(
-                decoration: const BoxDecoration(
-                  border: Border(left: BorderSide(color: AppColors.border)),
+                decoration: BoxDecoration(
+                  border: Border(left: BorderSide(color: colors.border)),
                 ),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -190,7 +191,7 @@ class SqlEditor extends StatelessWidget {
                       minWidth: constraints.maxWidth - _gutterWidth - 1,
                     ),
                     child: IntrinsicWidth(
-                      child: _buildField(minLines < 1 ? 1 : minLines),
+                      child: _buildField(colors, minLines < 1 ? 1 : minLines),
                     ),
                   ),
                 ),
@@ -202,7 +203,7 @@ class SqlEditor extends StatelessWidget {
     },
   );
 
-  Widget _buildField(int minLines) => Semantics(
+  Widget _buildField(AppColors colors, int minLines) => Semantics(
     label: 'Consulta SQL',
     child: TextField(
       controller: controller,
@@ -216,7 +217,7 @@ class SqlEditor extends StatelessWidget {
       // Typographic quotes and dashes are not valid SQL.
       smartQuotesType: SmartQuotesType.disabled,
       smartDashesType: SmartDashesType.disabled,
-      style: _style,
+      style: _style.copyWith(color: colors.text),
       strutStyle: _strut,
       decoration: const InputDecoration(
         border: InputBorder.none,

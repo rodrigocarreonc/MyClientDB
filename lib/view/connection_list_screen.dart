@@ -20,6 +20,8 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
   String _query = '';
   String? _expandedId;
 
+  AppColors get _colors => AppColors.of(context);
+
   void _openForm(BuildContext context, [DbConnection? connection]) {
     Navigator.push(
       context,
@@ -79,22 +81,22 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
         titleSpacing: 20,
         centerTitle: false,
         scrolledUnderElevation: 0,
-        shape: const Border(bottom: BorderSide(color: AppColors.border)),
+        shape: Border(bottom: BorderSide(color: _colors.border)),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Conexiones',
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: AppColors.text,
+                color: _colors.text,
               ),
             ),
             if (!viewModel.isLoading && viewModel.errorMessage == null)
               Text(
                 count == 1 ? '1 servidor guardado' : '$count servidores guardados',
-                style: const TextStyle(fontSize: 14, color: AppColors.muted),
+                style: TextStyle(fontSize: 14, color: _colors.muted),
               ),
           ],
         ),
@@ -112,8 +114,8 @@ class _ConnectionListScreenState extends State<ConnectionListScreen> {
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openForm(context),
         tooltip: 'Nueva conexión',
-        backgroundColor: AppColors.blue,
-        foregroundColor: Colors.white,
+        backgroundColor: _colors.blue,
+        foregroundColor: _colors.onAccent,
         child: const Icon(Icons.add, size: 28),
       ),
       body: Column(

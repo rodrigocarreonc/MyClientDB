@@ -12,7 +12,7 @@ class EnvironmentStrip extends StatelessWidget {
     alignment: Alignment.topCenter,
     child: Semantics(
       label: environment.label,
-      child: Container(height: 5, color: environment.color),
+      child: Container(height: 5, color: environment.colorIn(AppColors.of(context))),
     ),
   );
 }
@@ -47,9 +47,9 @@ class OutlinedIconButton extends StatelessWidget {
     tooltip: tooltip,
     onPressed: onPressed,
     style: IconButton.styleFrom(
-      backgroundColor: Colors.white,
-      foregroundColor: AppColors.muted,
-      side: const BorderSide(color: AppColors.border),
+      backgroundColor: AppColors.of(context).surface,
+      foregroundColor: AppColors.of(context).muted,
+      side: BorderSide(color: AppColors.of(context).border),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     ),
     icon: Icon(icon, size: 20),
@@ -72,17 +72,17 @@ class SearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: BorderSide(color: AppColors.of(context).border),
     );
     return TextField(
       autofocus: autofocus,
       onChanged: onChanged,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: AppColors.muted),
-        prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.muted),
+        hintStyle: TextStyle(color: AppColors.of(context).muted),
+        prefixIcon: Icon(Icons.search, size: 20, color: AppColors.of(context).muted),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppColors.of(context).surface,
         isDense: true,
         border: border,
         enabledBorder: border,

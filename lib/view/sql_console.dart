@@ -54,12 +54,15 @@ class _SqlConsoleState extends State<SqlConsole> {
   SqlController get _controller => widget.controller;
   final _focusNode = FocusNode();
 
-  static const _codeStyle = TextStyle(
+  AppColors get _colors => AppColors.of(context);
+
+  // Takes the context so dialogs and sheets follow a theme change too.
+  static TextStyle _codeStyle(BuildContext context) => TextStyle(
     fontFamily: 'monospace',
     fontFamilyFallback: ['Menlo'],
     fontSize: 13,
     letterSpacing: 0,
-    color: AppColors.text,
+    color: AppColors.of(context).text,
   );
   static const _snippets = [
     'SELECT', 'FROM', 'WHERE', '*', ';', '=', "'", '(', ')', ',', '%', '`',
@@ -98,7 +101,7 @@ class _SqlConsoleState extends State<SqlConsole> {
                 '"${widget.viewModel.connection.label}":',
               ),
               const SizedBox(height: 12),
-              Text(sql.trim(), style: _codeStyle),
+              Text(sql.trim(), style: _codeStyle(context)),
             ],
           ),
         ),
@@ -109,7 +112,7 @@ class _SqlConsoleState extends State<SqlConsole> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.of(context).red),
             child: const Text('Sí, ejecutar'),
           ),
         ],
@@ -146,7 +149,7 @@ class _SqlConsoleState extends State<SqlConsole> {
                       entry,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: _codeStyle,
+                      style: _codeStyle(context),
                     ),
                     onTap: () => Navigator.pop(context, entry),
                   ),
@@ -167,7 +170,7 @@ class _SqlConsoleState extends State<SqlConsole> {
         Expanded(
           flex: 4,
           child: ColoredBox(
-            color: Colors.white,
+            color: _colors.surface,
             child: SqlEditor(controller: _controller, focusNode: _focusNode),
           ),
         ),
@@ -186,7 +189,7 @@ class _SqlConsoleState extends State<SqlConsole> {
     titleSpacing: 16,
     centerTitle: false,
     scrolledUnderElevation: 0,
-    shape: const Border(bottom: BorderSide(color: AppColors.border)),
+    shape: Border(bottom: BorderSide(color: _colors.border)),
     flexibleSpace: EnvironmentStrip(widget.viewModel.connection.environment),
     title: Row(
       children: [
@@ -194,20 +197,20 @@ class _SqlConsoleState extends State<SqlConsole> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: _colors.border),
               borderRadius: BorderRadius.circular(5),
             ),
             child: Text(
               widget.viewModel.database ?? 'Sin base',
               overflow: TextOverflow.ellipsis,
-              style: _codeStyle,
+              style: _codeStyle(context),
             ),
           ),
         ),
         IconButton(
           tooltip: 'Historial',
           onPressed: _showHistory,
-          icon: const Icon(Icons.schedule, size: 20, color: AppColors.muted),
+          icon: Icon(Icons.schedule, size: 20, color: _colors.muted),
         ),
       ],
     ),
@@ -217,7 +220,7 @@ class _SqlConsoleState extends State<SqlConsole> {
         child: FilledButton.icon(
           onPressed: widget.viewModel.isLoading ? null : _execute,
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.green,
+            backgroundColor: _colors.green,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
@@ -230,8 +233,8 @@ class _SqlConsoleState extends State<SqlConsole> {
 
   /// Matching tables while typing one, then the usual snippets.
   Widget _buildSnippets() => Container(
-    decoration: const BoxDecoration(
-      border: Border.symmetric(horizontal: BorderSide(color: AppColors.border)),
+    decoration: BoxDecoration(
+      border: Border.symmetric(horizontal: BorderSide(color: _colors.border)),
     ),
     child: LayoutBuilder(
       builder: (context, constraints) => ListenableBuilder(
@@ -239,7 +242,7 @@ class _SqlConsoleState extends State<SqlConsole> {
         builder: (context, _) {
           const margin = 10.0;
           final charWidth = codeCharWidth(
-            _codeStyle,
+            _codeStyle(context),
             MediaQuery.textScalerOf(context),
           );
           final tables = _controller.suggestTables(widget.viewModel.tables);
@@ -291,15 +294,15 @@ class _SqlConsoleState extends State<SqlConsole> {
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.standard,
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          backgroundColor: Colors.white,
+          backgroundColor: _colors.surface,
           foregroundColor: isTable
-              ? AppColors.green
+              ? _colors.green
               : text.length > 1
-              ? AppColors.blue
-              : AppColors.text,
-          side: BorderSide(color: isTable ? AppColors.green : AppColors.border),
+              ? _colors.blue
+              : _colors.text,
+          side: BorderSide(color: isTable ? _colors.green : _colors.border),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-          textStyle: _codeStyle,
+          textStyle: _codeStyle(context),
         ),
         icon: isTable ? const Icon(Icons.table_chart_outlined, size: 16) : null,
         label: Text(text, maxLines: 1, softWrap: false),
@@ -309,16 +312,16 @@ class _SqlConsoleState extends State<SqlConsole> {
     final viewModel = widget.viewModel;
     final result = viewModel.queryResult;
     final (icon, text, badge, color) = viewModel.isRunningQuery
-        ? (Icons.hourglass_empty, 'Ejecutando...', '', AppColors.muted)
+        ? (Icons.hourglass_empty, 'Ejecutando...', '', _colors.muted)
         : viewModel.queryError != null
-        ? (Icons.close, 'La consulta falló', 'ERROR', AppColors.red)
+        ? (Icons.close, 'La consulta falló', 'ERROR', _colors.red)
         : result != null
-        ? (Icons.check, '${_summary(viewModel)} en ${result.elapsedMs} ms', 'OK', AppColors.green)
-        : (Icons.terminal, 'Escribe una consulta y ejecútala', '', AppColors.muted);
+        ? (Icons.check, '${_summary(viewModel)} en ${result.elapsedMs} ms', 'OK', _colors.green)
+        : (Icons.terminal, 'Escribe una consulta y ejecútala', '', _colors.muted);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: _colors.border)),
       ),
       child: Row(
         children: [
@@ -330,7 +333,7 @@ class _SqlConsoleState extends State<SqlConsole> {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color),
             ),
           ),
-          Text(badge, style: _codeStyle.copyWith(fontSize: 12, color: color)),
+          Text(badge, style: _codeStyle(context).copyWith(fontSize: 12, color: color)),
         ],
       ),
     );
@@ -362,7 +365,7 @@ class _SqlConsoleState extends State<SqlConsole> {
           width: double.infinity,
           child: SelectableText(
             viewModel.queryError!,
-            style: _codeStyle.copyWith(color: AppColors.red),
+            style: _codeStyle(context).copyWith(color: _colors.red),
           ),
         ),
       );

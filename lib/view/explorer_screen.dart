@@ -27,17 +27,19 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   int _tab = 0;
   final _sqlController = SqlController();
 
-  static const _codeStyle = TextStyle(
+  AppColors get _colors => AppColors.of(context);
+
+  TextStyle get _codeStyle => TextStyle(
     fontFamily: 'monospace',
     fontFamilyFallback: ['Menlo'],
     fontSize: 15,
-    color: AppColors.text,
+    color: _colors.text,
   );
-  static const _headingStyle = TextStyle(
+  TextStyle get _headingStyle => TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.5,
-    color: AppColors.muted,
+    color: _colors.muted,
   );
 
   @override
@@ -108,7 +110,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     body: Column(
       children: [
         _buildFilters(),
-        const Divider(height: 1, color: AppColors.border),
+        Divider(height: 1, color: _colors.border),
         Expanded(child: _buildContent()),
       ],
     ),
@@ -120,7 +122,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     titleSpacing: 16,
     centerTitle: false,
     scrolledUnderElevation: 0,
-    shape: const Border(bottom: BorderSide(color: AppColors.border)),
+    shape: Border(bottom: BorderSide(color: _colors.border)),
     flexibleSpace: EnvironmentStrip(widget.connection.environment),
     leading: Padding(
       padding: const EdgeInsets.only(left: 20),
@@ -138,10 +140,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
         Text(
           widget.connection.label,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: AppColors.text,
+            color: _colors.text,
           ),
         ),
         const SizedBox(height: 6),
@@ -152,10 +154,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
 
   Widget _buildStatus() {
     final (color, text) = _viewModel.latencyMs != null
-        ? (AppColors.green, '${_viewModel.latencyMs} ms')
+        ? (_colors.green, '${_viewModel.latencyMs} ms')
         : _viewModel.errorMessage != null
-        ? (AppColors.red, 'Sin conexión')
-        : (AppColors.muted, 'Conectando...');
+        ? (_colors.red, 'Sin conexión')
+        : (_colors.muted, 'Conectando...');
     return Row(
       children: [
         Icon(Icons.circle, size: 9, color: color),
@@ -172,9 +174,9 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
       children: [
         // The list below already serves to pick the first one.
         if (!_pickingDatabase) ...[
-          const Text(
+          Text(
             'Base de datos',
-            style: TextStyle(fontSize: 13, color: AppColors.muted),
+            style: TextStyle(fontSize: 13, color: _colors.muted),
           ),
           const SizedBox(height: 6),
           _buildDatabasePicker(),
@@ -192,17 +194,17 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   );
 
   Widget _buildDatabasePicker() => Material(
-    color: Colors.white,
+    color: _colors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(8),
-      side: const BorderSide(color: AppColors.border),
+      side: BorderSide(color: _colors.border),
     ),
     child: DropdownButtonHideUnderline(
       child: DropdownButton<String>(
         isExpanded: true,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         borderRadius: BorderRadius.circular(8),
-        icon: const Icon(Icons.expand_more, size: 20, color: AppColors.muted),
+        icon: Icon(Icons.expand_more, size: 20, color: _colors.muted),
         style: _codeStyle,
         // Shown until the list of databases arrives.
         hint: Text(_viewModel.database!),
@@ -235,7 +237,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
               Text(
                 _viewModel.errorMessage!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.red),
+                style: TextStyle(color: _colors.red),
               ),
               const SizedBox(height: 16),
               FilledButton(
@@ -287,13 +289,13 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
 
   Widget _buildItem(String name) => Card(
     margin: const EdgeInsets.only(bottom: 10),
-    color: Colors.white,
+    color: _colors.surface,
     surfaceTintColor: Colors.transparent,
     elevation: 1,
     clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
-      side: const BorderSide(color: AppColors.border),
+      side: BorderSide(color: _colors.border),
     ),
     child: InkWell(
       onTap: () => _pickingDatabase
@@ -306,7 +308,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
             Icon(
               _pickingDatabase ? Icons.storage : Icons.table_chart_outlined,
               size: 24,
-              color: AppColors.blue,
+              color: _colors.blue,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -316,7 +318,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                 style: _codeStyle.copyWith(fontSize: 16),
               ),
             ),
-            const Icon(Icons.chevron_right, size: 24, color: AppColors.muted),
+            Icon(Icons.chevron_right, size: 24, color: _colors.muted),
           ],
         ),
       ),
@@ -326,33 +328,33 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   Widget _buildNavigationBar() => DecoratedBox(
     // The bar's own background would cover the line otherwise.
     position: DecorationPosition.foreground,
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: AppColors.border)),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: _colors.border)),
     ),
     child: NavigationBar(
       height: 68,
       selectedIndex: _tab,
       onDestinationSelected: _selectTab,
-      backgroundColor: AppColors.background,
+      backgroundColor: _colors.background,
       indicatorColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w500,
           color: states.contains(WidgetState.selected)
-              ? AppColors.blue
-              : AppColors.muted,
+              ? _colors.blue
+              : _colors.muted,
         ),
       ),
-      destinations: const [
+      destinations: [
         NavigationDestination(
-          icon: Icon(Icons.storage, color: AppColors.muted),
-          selectedIcon: Icon(Icons.storage, color: AppColors.blue),
+          icon: Icon(Icons.storage, color: _colors.muted),
+          selectedIcon: Icon(Icons.storage, color: _colors.blue),
           label: 'Explorar',
         ),
         NavigationDestination(
-          icon: Icon(Icons.terminal, color: AppColors.muted),
-          selectedIcon: Icon(Icons.terminal, color: AppColors.blue),
+          icon: Icon(Icons.terminal, color: _colors.muted),
+          selectedIcon: Icon(Icons.terminal, color: _colors.blue),
           label: 'Consola SQL',
         ),
       ],
