@@ -68,13 +68,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     centerTitle: false,
     scrolledUnderElevation: 0,
     shape: const Border(bottom: BorderSide(color: AppColors.border)),
-    flexibleSpace: Align(
-      alignment: Alignment.topCenter,
-      child: Semantics(
-        label: widget.connection.environment.label,
-        child: Container(height: 5, color: widget.connection.environment.color),
-      ),
-    ),
+    flexibleSpace: EnvironmentStrip(widget.connection.environment),
     leading: Padding(
       padding: const EdgeInsets.only(left: 20),
       child: Center(

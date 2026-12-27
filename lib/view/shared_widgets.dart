@@ -1,5 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/view/app_colors.dart';
+
+/// Colored line at the very top of the screen; goes in AppBar.flexibleSpace.
+class EnvironmentStrip extends StatelessWidget {
+  final Environment environment;
+  const EnvironmentStrip(this.environment, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: Semantics(
+      label: environment.label,
+      child: Container(height: 5, color: environment.color),
+    ),
+  );
+}
 
 /// Square outlined button used in the app bars.
 class OutlinedIconButton extends StatelessWidget {
