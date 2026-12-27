@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/view/app_colors.dart';
 import 'package:myclientdb/view/shared_widgets.dart';
+import 'package:myclientdb/view/sql_console.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:provider/provider.dart';
 
-/// Connects to [connection] and lists the tables of its databases.
+/// Connects to [connection] to browse its tables and run queries.
 class ExplorerScreen extends StatefulWidget {
   final DbConnection connection;
   const ExplorerScreen({super.key, required this.connection});
@@ -19,6 +20,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     widget.connection,
   );
   String _query = '';
+  int _tab = 0;
 
   static const _codeStyle = TextStyle(
     fontFamily: 'monospace',
@@ -48,16 +50,41 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _viewModel,
-    builder: (context, _) => Scaffold(
-      appBar: _buildAppBar(),
-      body: Column(
-        children: [
-          _buildFilters(),
-          const Divider(height: 1, color: AppColors.border),
-          Expanded(child: _buildContent()),
-        ],
+    builder: (context, _) => PopScope(
+      // From the console, back returns to the tables instead of losing the SQL.
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _selectTab(0);
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _tab,
+          children: [
+            _buildTablesTab(),
+            SqlConsole(
+              viewModel: _viewModel,
+              keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
+            ),
+          ],
+        ),
+        bottomNavigationBar: _buildNavigationBar(),
       ),
-      bottomNavigationBar: _buildNavigationBar(),
+    ),
+  );
+
+  void _selectTab(int index) {
+    FocusScope.of(context).unfocus();
+    setState(() => _tab = index);
+  }
+
+  Widget _buildTablesTab() => Scaffold(
+    appBar: _buildAppBar(),
+    body: Column(
+      children: [
+        _buildFilters(),
+        const Divider(height: 1, color: AppColors.border),
+        Expanded(child: _buildContent()),
+      ],
     ),
   );
 
@@ -253,6 +280,8 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     ),
     child: NavigationBar(
       height: 68,
+      selectedIndex: _tab,
+      onDestinationSelected: _selectTab,
       backgroundColor: AppColors.background,
       indicatorColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith(
@@ -266,13 +295,13 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
       ),
       destinations: const [
         NavigationDestination(
-          icon: Icon(Icons.storage, color: AppColors.blue),
+          icon: Icon(Icons.storage, color: AppColors.muted),
+          selectedIcon: Icon(Icons.storage, color: AppColors.blue),
           label: 'Explorar',
         ),
         NavigationDestination(
-          enabled: false,
-          tooltip: 'Consola SQL (próximamente)',
           icon: Icon(Icons.terminal, color: AppColors.muted),
+          selectedIcon: Icon(Icons.terminal, color: AppColors.blue),
           label: 'Consola SQL',
         ),
       ],

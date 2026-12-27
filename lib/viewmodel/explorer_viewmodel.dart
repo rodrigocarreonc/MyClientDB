@@ -1,15 +1,23 @@
 import 'package:flutter/foundation.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/model/query_result.dart';
+import 'package:myclientdb/model/sql_text.dart';
 import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
+import 'package:mysql_client/exception.dart';
 
-/// Keeps a connection open and browses its databases and tables.
+/// Keeps a connection open to browse its tables and run queries.
 class ExplorerViewModel extends ChangeNotifier {
   final DbConnection connection;
   final MysqlService _mysqlService;
   final VoidCallback _onConnected;
-  ExplorerViewModel(this.connection, this._mysqlService, this._onConnected);
+  ExplorerViewModel(
+    this.connection,
+    this._mysqlService,
+    this._onConnected,
+  );
 
+  /// The connection handles one thing at a time: true while it is busy.
   bool isLoading = false;
   String? errorMessage;
 
@@ -18,6 +26,11 @@ class ExplorerViewModel extends ChangeNotifier {
   List<String> databases = [];
   late String? database = connection.database.isEmpty ? null : connection.database;
   List<String> tables = [];
+
+  bool isRunningQuery = false;
+  QueryResult? queryResult;
+  String? queryError;
+
   MysqlSession? _session;
   bool _disposed = false;
 
@@ -25,23 +38,37 @@ class ExplorerViewModel extends ChangeNotifier {
   Future<void> connect() => _run(() async {
     await _session?.close();
     _session = null;
-    final stopwatch = Stopwatch()..start();
-    final session = _session = await _mysqlService.open(connection);
-    latencyMs = stopwatch.elapsedMilliseconds;
-    _onConnected();
-    databases = await session.databases();
+    await _open();
+    databases = await _session!.databases();
     if (!databases.contains(database)) database = null;
-    await _loadTables();
+    await _enterDatabase();
   });
 
   Future<void> selectDatabase(String name) => _run(() {
     database = name;
-    return _loadTables();
+    return _enterDatabase();
   });
 
-  Future<void> _loadTables() async {
+  Future<void> _open() async {
+    final stopwatch = Stopwatch()..start();
+    _session = await _mysqlService.open(connection);
+    latencyMs = stopwatch.elapsedMilliseconds;
+    errorMessage = null;
+    _onConnected();
+  }
+
+  Future<void> _enterDatabase() async {
     tables = [];
-    if (database != null) tables = await _session!.tables(database!);
+    if (database == null) return;
+    await _session!.useDatabase(database!);
+    tables = await _session!.tables(database!);
+  }
+
+  /// Reads everything again after a query that may have changed it.
+  Future<void> _refresh() async {
+    databases = await _session!.databases();
+    database = await _session!.currentDatabase();
+    tables = database == null ? [] : await _session!.tables(database!);
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -54,6 +81,10 @@ class ExplorerViewModel extends ChangeNotifier {
       errorMessage = describeConnectionError(e);
       latencyMs = null;
     }
+    await _finish();
+  }
+
+  Future<void> _finish() async {
     isLoading = false;
     // The screen was closed meanwhile: dispose left the session to us.
     if (_disposed) {
@@ -62,6 +93,52 @@ class ExplorerViewModel extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  Future<void> runQuery(String sql) async {
+    if (isLoading || bareSql(sql).isEmpty) return;
+    queryResult = null;
+    queryError = null;
+    if (hasMultipleStatements(sql)) {
+      // The library would mix up the answers of the following queries.
+      queryError = 'Ejecuta una sola sentencia a la vez.';
+      notifyListeners();
+      return;
+    }
+
+    isLoading = isRunningQuery = true;
+    notifyListeners();
+    final reconnect = _session == null || errorMessage != null;
+    try {
+      if (reconnect) {
+        await _session?.close();
+        _session = null;
+        await _open();
+        if (database != null) await _session!.useDatabase(database!);
+      }
+      queryResult = await _session!.execute(sql);
+    } on MySQLServerException catch (e) {
+      queryError = '${e.message} (${e.errorCode})';
+    } catch (e) {
+      // Anything but an answer from the server leaves the connection unusable.
+      queryError = _describeQueryError(e);
+      errorMessage = describeConnectionError(e);
+      latencyMs = null;
+    }
+    isRunningQuery = false;
+    if (!_disposed && queryResult != null && (reconnect || changesSchema(sql))) {
+      return _run(_refresh);
+    }
+    await _finish();
+  }
+
+  String _describeQueryError(Object error) => switch (error) {
+    QueryTimeoutException() =>
+      'La consulta tardó demasiado. Puede seguir ejecutándose en el servidor.',
+    FormatException() =>
+      'El resultado tiene datos binarios que no se pueden mostrar. '
+          'Usa HEX(columna) para verlos.',
+    _ => describeConnectionError(error),
+  };
 
   @override
   void dispose() {

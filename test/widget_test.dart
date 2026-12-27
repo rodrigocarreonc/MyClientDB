@@ -7,9 +7,11 @@ import 'package:myclientdb/main.dart';
 import 'package:myclientdb/model/connection_storage.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/model/query_result.dart';
 import 'package:myclientdb/model/sql_text.dart';
 import 'package:myclientdb/view/relative_time.dart';
 import 'package:myclientdb/view/sql_editor.dart';
+import 'package:mysql_client/exception.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
 import 'package:myclientdb/viewmodel/explorer_viewmodel.dart';
@@ -33,6 +35,33 @@ class FakeMysqlService extends MysqlService {
 class FakeSession implements MysqlSession {
   bool closed = false;
   bool broken = false;
+  String? current;
+  final executed = <String>[];
+
+  @override
+  Future<void> useDatabase(String name) async => current = name;
+
+  @override
+  Future<String?> currentDatabase() async => current;
+
+  @override
+  Future<QueryResult> execute(String sql) async {
+    executed.add(sql);
+    if (sql == 'bad') throw const MySQLServerException('Syntax error', 1064);
+    if (sql == 'lost') throw QueryTimeoutException();
+    if (sql.startsWith('USE')) current = 'other';
+    if (!sql.startsWith('SELECT')) {
+      return const QueryResult(affectedRows: 3, elapsedMs: 5);
+    }
+    return const QueryResult(
+      columns: ['id', 'name'],
+      rows: [
+        ['1204', 'Carlos'],
+        ['1203', null],
+      ],
+      elapsedMs: 28,
+    );
+  }
 
   @override
   Future<List<String>> databases() async => ['app', 'other'];
@@ -296,6 +325,74 @@ void main() {
     service.pending.complete();
     await connecting;
     expect(service.session.closed, isTrue);
+  });
+
+  testWidgets('console runs queries, shows errors and goes back', (
+    tester,
+  ) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    final service = FakeMysqlService();
+    await pumpApp(tester, service);
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Consola SQL'));
+    await tester.pumpAndSettle();
+
+    final editor = find.descendant(
+      of: find.byType(SqlEditor),
+      matching: find.byType(TextField),
+    );
+    Future<void> run(String sql) async {
+      await tester.enterText(editor, sql);
+      await tester.tap(find.text('Ejecutar'));
+      await tester.pumpAndSettle();
+    }
+
+    await run('SELECT 1');
+    expect(find.text('2 filas en 28 ms'), findsOneWidget);
+    expect(find.text('Carlos'), findsOneWidget);
+    expect(find.text('NULL'), findsOneWidget);
+
+    await run('UPDATE x');
+    expect(find.text('3 filas afectadas en 5 ms'), findsOneWidget);
+    await run('bad');
+    expect(find.text('Syntax error (1064)'), findsOneWidget);
+
+    await run('SELECT 1; DELETE FROM x');
+    expect(find.text('Ejecuta una sola sentencia a la vez.'), findsOneWidget);
+    expect(service.session.executed, ['SELECT 1', 'UPDATE x', 'bad']);
+
+    await run('USE other');
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('other')),
+      findsOneWidget,
+    );
+
+    // Back goes to the tables first, and only then leaves.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Filtrar tablas...'), findsOneWidget);
+    expect(service.session.closed, isFalse);
+  });
+
+  test('console reconnects after losing the connection', () async {
+    final service = FakeMysqlService();
+    final viewModel = ExplorerViewModel(
+      _connection('1', 'good'),
+      service,
+      () {},
+    );
+    await viewModel.connect();
+    await viewModel.runQuery('lost');
+    expect(viewModel.queryError, contains('Puede seguir ejecutándose'));
+    expect(viewModel.latencyMs, isNull);
+
+    service.session.closed = false;
+    await viewModel.runQuery('SELECT 1');
+    expect(service.session.closed, isTrue);
+    expect(viewModel.queryResult!.rows, hasLength(2));
+    expect(viewModel.errorMessage, isNull);
+    expect(viewModel.database, 'app');
   });
 
   test('detects several statements, ignoring strings and comments', () {

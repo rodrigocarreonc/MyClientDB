@@ -1,0 +1,212 @@
+import 'package:flutter/material.dart';
+import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/view/app_colors.dart';
+import 'package:myclientdb/view/results_table.dart';
+import 'package:myclientdb/view/shared_widgets.dart';
+import 'package:myclientdb/view/sql_editor.dart';
+import 'package:myclientdb/viewmodel/explorer_viewmodel.dart';
+
+/// Writes and runs SQL on the connection of [viewModel].
+class SqlConsole extends StatefulWidget {
+  final ExplorerViewModel viewModel;
+
+  /// While typing, the editor takes the place of the results.
+  final bool keyboardOpen;
+  const SqlConsole({super.key, required this.viewModel, required this.keyboardOpen});
+
+  @override
+  State<SqlConsole> createState() => _SqlConsoleState();
+}
+
+class _SqlConsoleState extends State<SqlConsole> {
+  final _controller = SqlController();
+  final _focusNode = FocusNode();
+
+  static const _codeStyle = TextStyle(
+    fontFamily: 'monospace',
+    fontFamilyFallback: ['Menlo'],
+    fontSize: 13,
+    color: AppColors.text,
+  );
+  static const _snippets = [
+    'SELECT', 'FROM', 'WHERE', '*', ';', '=', "'", '(', ')', ',', '%', '`',
+    'AND', 'ORDER BY', 'LIMIT',
+  ];
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _execute() {
+    _focusNode.unfocus();
+    widget.viewModel.runQuery(_controller.text);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: _buildAppBar(),
+    body: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 4,
+          child: ColoredBox(
+            color: Colors.white,
+            child: SqlEditor(controller: _controller, focusNode: _focusNode),
+          ),
+        ),
+        _buildSnippets(),
+        if (!widget.keyboardOpen) ...[
+          _buildStatus(),
+          Expanded(flex: 5, child: _buildResults()),
+        ],
+      ],
+    ),
+  );
+
+  AppBar _buildAppBar() => AppBar(
+    automaticallyImplyLeading: false,
+    toolbarHeight: 64,
+    titleSpacing: 16,
+    centerTitle: false,
+    scrolledUnderElevation: 0,
+    shape: const Border(bottom: BorderSide(color: AppColors.border)),
+    flexibleSpace: EnvironmentStrip(widget.viewModel.connection.environment),
+    title: Row(
+      children: [
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Text(
+              widget.viewModel.database ?? 'Sin base',
+              overflow: TextOverflow.ellipsis,
+              style: _codeStyle,
+            ),
+          ),
+        ),
+      ],
+    ),
+    actions: [
+      Padding(
+        padding: const EdgeInsets.only(right: 16),
+        child: FilledButton.icon(
+          onPressed: widget.viewModel.isLoading ? null : _execute,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.green,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          icon: const Icon(Icons.play_arrow, size: 20),
+          label: const Text('Ejecutar'),
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildSnippets() => Container(
+    decoration: const BoxDecoration(
+      border: Border.symmetric(horizontal: BorderSide(color: AppColors.border)),
+    ),
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: Row(
+        children: [
+          for (final snippet in _snippets)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: OutlinedButton(
+                onPressed: () => _controller.insert(snippet),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(36, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.standard,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  backgroundColor: Colors.white,
+                  foregroundColor: snippet.length > 1 ? AppColors.blue : AppColors.text,
+                  side: const BorderSide(color: AppColors.border),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                  textStyle: _codeStyle,
+                ),
+                child: Text(snippet),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _buildStatus() {
+    final viewModel = widget.viewModel;
+    final result = viewModel.queryResult;
+    final (icon, text, badge, color) = viewModel.isRunningQuery
+        ? (Icons.hourglass_empty, 'Ejecutando...', '', AppColors.muted)
+        : viewModel.queryError != null
+        ? (Icons.close, 'La consulta falló', 'ERROR', AppColors.red)
+        : result != null
+        ? (Icons.check, '${_summary(viewModel)} en ${result.elapsedMs} ms', 'OK', AppColors.green)
+        : (Icons.terminal, 'Escribe una consulta y ejecútala', '', AppColors.muted);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color),
+            ),
+          ),
+          Text(badge, style: _codeStyle.copyWith(fontSize: 12, color: color)),
+        ],
+      ),
+    );
+  }
+
+  String _summary(ExplorerViewModel viewModel) {
+    final result = viewModel.queryResult!;
+    if (result.columns.isEmpty) {
+      return result.affectedRows == 1
+          ? '1 fila afectada'
+          : '${result.affectedRows} filas afectadas';
+    }
+    return switch (result.rows.length) {
+      1 => '1 fila',
+      MysqlSession.maxRows => 'Primeras ${MysqlSession.maxRows} filas',
+      final count => '$count filas',
+    };
+  }
+
+  Widget _buildResults() {
+    final viewModel = widget.viewModel;
+    if (viewModel.isRunningQuery) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (viewModel.queryError != null) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: SizedBox(
+          width: double.infinity,
+          child: SelectableText(
+            viewModel.queryError!,
+            style: _codeStyle.copyWith(color: AppColors.red),
+          ),
+        ),
+      );
+    }
+    final result = viewModel.queryResult;
+    if (result == null || result.columns.isEmpty) return const SizedBox.shrink();
+    return ResultsTable(key: ObjectKey(result), result: result);
+  }
+}
