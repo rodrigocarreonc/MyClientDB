@@ -319,7 +319,7 @@ void main() {
 
   test('explorer closed while connecting still closes the session', () async {
     final service = PendingMysqlService();
-    final viewModel = ExplorerViewModel(_connection('1', 'good'), service, () {});
+    final viewModel = ExplorerViewModel(_connection('1', 'good'), service, ConnectionStorage(), () {});
     final connecting = viewModel.connect();
     viewModel.dispose();
     service.pending.complete();
@@ -327,7 +327,7 @@ void main() {
     expect(service.session.closed, isTrue);
   });
 
-  testWidgets('console runs queries, shows errors and goes back', (
+  testWidgets('console runs queries, shows errors and keeps history', (
     tester,
   ) async {
     await ConnectionStorage().save(_connection('1', 'good'));
@@ -368,6 +368,18 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.tap(find.byTooltip('Historial'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'UPDATE x'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(editor).controller!.text, 'UPDATE x');
+    expect(await ConnectionStorage().loadHistory('1'), [
+      'USE other',
+      'bad',
+      'UPDATE x',
+      'SELECT 1',
+    ]);
+
     // Back goes to the tables first, and only then leaves.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -380,6 +392,7 @@ void main() {
     final viewModel = ExplorerViewModel(
       _connection('1', 'good'),
       service,
+      ConnectionStorage(),
       () {},
     );
     await viewModel.connect();

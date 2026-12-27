@@ -20,6 +20,7 @@ class ConnectionListViewModel extends ChangeNotifier {
   ExplorerViewModel newExplorer(DbConnection connection) => ExplorerViewModel(
     connection,
     _mysqlService,
+    _storage,
     () => _markConnected(connection),
   );
 

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:myclientdb/model/connection_storage.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
 import 'package:myclientdb/model/query_result.dart';
@@ -10,10 +11,12 @@ import 'package:mysql_client/exception.dart';
 class ExplorerViewModel extends ChangeNotifier {
   final DbConnection connection;
   final MysqlService _mysqlService;
+  final ConnectionStorage _storage;
   final VoidCallback _onConnected;
   ExplorerViewModel(
     this.connection,
     this._mysqlService,
+    this._storage,
     this._onConnected,
   );
 
@@ -31,6 +34,8 @@ class ExplorerViewModel extends ChangeNotifier {
   QueryResult? queryResult;
   String? queryError;
 
+  static const _maxHistory = 50;
+  List<String>? _history;
   MysqlSession? _session;
   bool _disposed = false;
 
@@ -107,6 +112,7 @@ class ExplorerViewModel extends ChangeNotifier {
 
     isLoading = isRunningQuery = true;
     notifyListeners();
+    await _remember(sql.trim());
     final reconnect = _session == null || errorMessage != null;
     try {
       if (reconnect) {
@@ -139,6 +145,24 @@ class ExplorerViewModel extends ChangeNotifier {
           'Usa HEX(columna) para verlos.',
     _ => describeConnectionError(error),
   };
+
+  /// Most recent first.
+  Future<List<String>> history() async =>
+      _history ??= await _storage.loadHistory(connection.id);
+
+  Future<void> _remember(String sql) async {
+    try {
+      final entries = await history();
+      entries
+        ..remove(sql)
+        ..insert(0, sql);
+      if (entries.length > _maxHistory) entries.removeLast();
+      await _storage.saveHistory(connection.id, entries);
+    } catch (e) {
+      // Not worth stopping the query.
+      debugPrint('Could not save the query history: $e');
+    }
+  }
 
   @override
   void dispose() {

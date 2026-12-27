@@ -45,6 +45,49 @@ class _SqlConsoleState extends State<SqlConsole> {
     widget.viewModel.runQuery(_controller.text);
   }
 
+  Future<void> _showHistory() async {
+    List<String> entries;
+    try {
+      entries = await widget.viewModel.history();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo leer el historial: $e')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final sql = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => entries.isEmpty
+          ? const SizedBox(
+              height: 160,
+              child: Center(child: Text('Aún no has ejecutado consultas')),
+            )
+          : ListView(
+              children: [
+                for (final entry in entries)
+                  ListTile(
+                    title: Text(
+                      entry,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: _codeStyle,
+                    ),
+                    onTap: () => Navigator.pop(context, entry),
+                  ),
+              ],
+            ),
+    );
+    if (sql != null && mounted) {
+      _controller.value = TextEditingValue(
+        text: sql,
+        selection: TextSelection.collapsed(offset: sql.length),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: _buildAppBar(),
@@ -90,6 +133,11 @@ class _SqlConsoleState extends State<SqlConsole> {
               style: _codeStyle,
             ),
           ),
+        ),
+        IconButton(
+          tooltip: 'Historial',
+          onPressed: _showHistory,
+          icon: const Icon(Icons.schedule, size: 20, color: AppColors.muted),
         ),
       ],
     ),
