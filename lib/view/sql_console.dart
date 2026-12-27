@@ -201,36 +201,62 @@ class _SqlConsoleState extends State<SqlConsole> {
     ],
   );
 
+  /// Matching tables while typing one, then the usual snippets.
   Widget _buildSnippets() => Container(
     decoration: const BoxDecoration(
       border: Border.symmetric(horizontal: BorderSide(color: AppColors.border)),
     ),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      child: Row(
-        children: [
-          for (final snippet in _snippets)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: OutlinedButton(
-                onPressed: () => _controller.insert(snippet),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(36, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.standard,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  backgroundColor: Colors.white,
-                  foregroundColor: snippet.length > 1 ? AppColors.blue : AppColors.text,
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                  textStyle: _codeStyle,
+    child: ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final tables = _controller.suggestTables(widget.viewModel.tables);
+        return SingleChildScrollView(
+          // Back to the start when suggestions appear, so they are seen.
+          key: ValueKey(tables.isEmpty),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            children: [
+              for (final table in tables)
+                _buildSnippet(
+                  table,
+                  () => _controller.completeTable(table),
+                  isTable: true,
                 ),
-                child: Text(snippet),
-              ),
-            ),
-        ],
+              for (final snippet in _snippets)
+                _buildSnippet(snippet, () => _controller.insert(snippet)),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+
+  Widget _buildSnippet(
+    String text,
+    VoidCallback onPressed, {
+    bool isTable = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: OutlinedButton.icon(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(36, 36),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        backgroundColor: Colors.white,
+        foregroundColor: isTable
+            ? AppColors.green
+            : text.length > 1
+            ? AppColors.blue
+            : AppColors.text,
+        side: BorderSide(color: isTable ? AppColors.green : AppColors.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        textStyle: _codeStyle,
       ),
+      icon: isTable ? const Icon(Icons.table_chart_outlined, size: 16) : null,
+      label: Text(text),
     ),
   );
 

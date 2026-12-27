@@ -13,6 +13,19 @@ const _keywords = {
   'USE', 'USING', 'VALUES', 'VIEW', 'WHEN', 'WHERE', 'WITH',
 };
 
+/// Reserved words that are not highlighted but are likely table names.
+const _reservedNames = {
+  'CHECK', 'COLUMN', 'CONDITION', 'FUNCTION', 'GROUPS', 'INTERVAL', 'KEYS',
+  'OPTION', 'RANGE', 'RANK', 'READ', 'ROW', 'ROWS', 'SYSTEM', 'TRIGGER',
+  'USAGE', 'WINDOW', 'WRITE',
+};
+
+/// A table name about to be typed, or half typed, right before the cursor.
+final _tableName = RegExp(
+  r'\b(?:from|join|update|into|table|describe)\s+(`?)([\w$]*)$',
+  caseSensitive: false,
+);
+
 /// Colors the SQL while it is being typed.
 class SqlController extends TextEditingController {
   @override
@@ -45,6 +58,50 @@ class SqlController extends TextEditingController {
     return _keywords.contains(token[0]!.toUpperCase())
         ? const TextStyle(color: AppColors.red, fontWeight: FontWeight.w600)
         : null;
+  }
+
+  RegExpMatch? get _typedTable {
+    if (!selection.isValid || !selection.isCollapsed) return null;
+    // In the middle of a word there is nothing to complete.
+    if (selection.textAfter(text).startsWith(RegExp(r'\w'))) return null;
+    return _tableName.firstMatch(selection.textBefore(text));
+  }
+
+  /// The [tables] that match the name being typed, best matches first.
+  List<String> suggestTables(List<String> tables) {
+    final typed = _typedTable?[2]!.toLowerCase();
+    if (typed == null) return const [];
+    final starting = <String>[];
+    final containing = <String>[];
+    for (final table in tables) {
+      final name = table.toLowerCase();
+      if (name == typed) continue;
+      if (name.startsWith(typed)) {
+        starting.add(table);
+      } else if (name.contains(typed)) {
+        containing.add(table);
+      }
+    }
+    return [...starting, ...containing].take(20).toList();
+  }
+
+  /// Replaces the name being typed with [table], quoted if it needs to be.
+  void completeTable(String table) {
+    final typed = _typedTable;
+    if (typed == null) return;
+    final upper = table.toUpperCase();
+    final isPlain =
+        RegExp(r'^[A-Za-z_]\w*$').hasMatch(table) &&
+        !_keywords.contains(upper) &&
+        !_reservedNames.contains(upper);
+    final name = isPlain ? table : '`${table.replaceAll('`', '``')}`';
+    final start = typed.end - typed[1]!.length - typed[2]!.length;
+    final after = selection.textAfter(text);
+    final added = after.startsWith(RegExp(r'\s')) ? name : '$name ';
+    value = TextEditingValue(
+      text: '${text.substring(0, start)}$added$after',
+      selection: TextSelection.collapsed(offset: start + added.length),
+    );
   }
 
   /// Types [snippet] at the cursor; words are kept apart by spaces.

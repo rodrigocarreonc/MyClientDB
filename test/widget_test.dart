@@ -486,6 +486,70 @@ void main() {
     expect(bareSql(' -- nothing'), isEmpty);
   });
 
+  test('suggests and completes tables', () {
+    final controller = SqlController();
+    const tables = ['active_users', 'order', 'my-table', 'users'];
+    List<String> typing(String sql) {
+      controller.value = TextEditingValue(
+        text: sql,
+        selection: TextSelection.collapsed(offset: sql.length),
+      );
+      return controller.suggestTables(tables);
+    }
+
+    String completing(String sql, String table) {
+      typing(sql);
+      controller.completeTable(table);
+      return controller.text;
+    }
+
+    expect(typing('SELECT us'), isEmpty);
+    expect(typing('SELECT * FROM'), isEmpty);
+    expect(typing('SELECT * FROM '), tables);
+    expect(typing('SELECT *\nfrom US'), ['users', 'active_users']);
+    expect(typing('SELECT * FROM users'), ['active_users']);
+    expect(typing('SELECT * FROM users '), isEmpty);
+    expect(typing('SELECT * FROM a JOIN or'), ['order']);
+
+    expect(completing('SELECT * FROM us', 'users'), 'SELECT * FROM users ');
+    expect(completing('UPDATE `us', 'users'), 'UPDATE users ');
+    expect(completing('INSERT INTO or', 'order'), 'INSERT INTO `order` ');
+    expect(completing('DROP TABLE ', 'my-table'), 'DROP TABLE `my-table` ');
+
+    // With text after the cursor.
+    controller.value = const TextEditingValue(
+      text: 'SELECT * FROM us WHERE id = 1',
+      selection: TextSelection.collapsed(offset: 16),
+    );
+    controller.completeTable('users');
+    expect(controller.text, 'SELECT * FROM users WHERE id = 1');
+    expect(controller.selection.baseOffset, 19);
+  });
+
+  testWidgets('console suggests tables of the selected database', (
+    tester,
+  ) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    await pumpApp(tester);
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Consola SQL'));
+    await tester.pumpAndSettle();
+    final editor = find.descendant(
+      of: find.byType(SqlEditor),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(editor, 'SELECT * FROM inv');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'invoices'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(editor).controller!.text,
+      'SELECT * FROM invoices ',
+    );
+    expect(find.widgetWithText(OutlinedButton, 'invoices'), findsNothing);
+  });
+
   test('snippets are typed at the cursor', () {
     final controller = SqlController()
       ..insert('SELECT')
