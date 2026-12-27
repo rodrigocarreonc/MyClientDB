@@ -24,3 +24,15 @@ bool changesSchema(String sql) => RegExp(
   r'^(use|create|drop|alter|rename)\b',
   caseSensitive: false,
 ).hasMatch(bareSql(sql));
+
+/// Whether it only reads. When in doubt the answer is no.
+bool isReadOnly(String sql) {
+  final bare = bareSql(sql).toLowerCase();
+  // A WITH can also lead to an UPDATE or a DELETE.
+  if (bare.startsWith(RegExp(r'with\b'))) {
+    return !bare.contains(RegExp(r'\b(update|delete)\b'));
+  }
+  return bare.startsWith(
+    RegExp(r'[(\s]*(select|show|describe|desc|explain|use)\b'),
+  );
+}

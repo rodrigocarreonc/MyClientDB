@@ -96,7 +96,11 @@ class PendingMysqlService extends MysqlService {
   }
 }
 
-DbConnection _connection(String id, String host) => DbConnection(
+DbConnection _connection(
+  String id,
+  String host, [
+  Environment environment = Environment.staging,
+]) => DbConnection(
   id: id,
   name: 'DB $id',
   host: host,
@@ -105,7 +109,7 @@ DbConnection _connection(String id, String host) => DbConnection(
   password: 'secret',
   database: 'app',
   secure: false,
-  environment: Environment.staging,
+  environment: environment,
 );
 
 void main() {
@@ -385,6 +389,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Filtrar tablas...'), findsOneWidget);
     expect(service.session.closed, isFalse);
+  });
+
+  testWidgets('console confirms changes in production only', (tester) async {
+    await ConnectionStorage().save(
+      _connection('1', 'good', Environment.production),
+    );
+    final service = FakeMysqlService();
+    await pumpApp(tester, service);
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Consola SQL'));
+    await tester.pumpAndSettle();
+    Future<void> run(String sql) async {
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(SqlEditor),
+          matching: find.byType(TextField),
+        ),
+        sql,
+      );
+      await tester.tap(find.text('Ejecutar'));
+      await tester.pumpAndSettle();
+    }
+
+    await run('SELECT 1');
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await run('DELETE FROM x');
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(service.session.executed, ['SELECT 1']);
+
+    await run('DELETE FROM x');
+    await tester.tap(find.text('Sí, ejecutar'));
+    await tester.pumpAndSettle();
+    expect(service.session.executed, ['SELECT 1', 'DELETE FROM x']);
+  });
+
+  test('isReadOnly', () {
+    for (final sql in [
+      'select 1',
+      '-- delete\nSELECT * FROM a',
+      '(SELECT 1) UNION (SELECT 2)',
+      "WITH a AS (SELECT 'delete') SELECT * FROM a",
+      'SHOW TABLES',
+      'use app',
+    ]) {
+      expect(isReadOnly(sql), isTrue, reason: sql);
+    }
+    for (final sql in [
+      'DELETE FROM a',
+      '/* select */ UPDATE a SET b = 1',
+      'WITH a AS (SELECT 1) DELETE FROM b',
+      'DROP TABLE a',
+      'CALL selected()',
+      'SET GLOBAL a = 1',
+      'selection',
+    ]) {
+      expect(isReadOnly(sql), isFalse, reason: sql);
+    }
   });
 
   test('console reconnects after losing the connection', () async {

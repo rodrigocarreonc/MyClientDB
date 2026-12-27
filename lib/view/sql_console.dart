@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/model/sql_text.dart';
 import 'package:myclientdb/view/app_colors.dart';
 import 'package:myclientdb/view/results_table.dart';
 import 'package:myclientdb/view/shared_widgets.dart';
@@ -40,9 +42,50 @@ class _SqlConsoleState extends State<SqlConsole> {
     super.dispose();
   }
 
-  void _execute() {
+  Future<void> _execute() async {
     _focusNode.unfocus();
-    widget.viewModel.runQuery(_controller.text);
+    final sql = _controller.text;
+    final needsConfirmation =
+        widget.viewModel.connection.environment == Environment.production &&
+        bareSql(sql).isNotEmpty &&
+        !isReadOnly(sql);
+    if (needsConfirmation && !await _confirm(sql)) return;
+    if (mounted) widget.viewModel.runQuery(sql);
+  }
+
+  Future<bool> _confirm(String sql) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Ejecutar en Producción?'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Esta sentencia puede modificar datos en '
+                '"${widget.viewModel.connection.label}":',
+              ),
+              const SizedBox(height: 12),
+              Text(sql.trim(), style: _codeStyle),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.red),
+            child: const Text('Sí, ejecutar'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   Future<void> _showHistory() async {
