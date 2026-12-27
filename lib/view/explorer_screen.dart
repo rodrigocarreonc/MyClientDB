@@ -20,6 +20,9 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     widget.connection,
   );
   String _query = '';
+
+  /// Without a database selected, the screen lists them all to pick one.
+  late bool _pickingDatabase = _viewModel.database == null;
   int _tab = 0;
 
   static const _codeStyle = TextStyle(
@@ -38,7 +41,15 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   @override
   void initState() {
     super.initState();
+    _viewModel.addListener(_resetFilter);
     _viewModel.connect();
+  }
+
+  /// The filter for databases makes no sense for tables, and vice versa.
+  void _resetFilter() {
+    if (_pickingDatabase == (_viewModel.database == null)) return;
+    _pickingDatabase = !_pickingDatabase;
+    _query = '';
   }
 
   @override
@@ -152,7 +163,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
         _buildDatabasePicker(),
         const SizedBox(height: 12),
         SearchField(
-          hint: 'Filtrar tablas...',
+          key: ValueKey(_pickingDatabase),
+          hint: _pickingDatabase
+              ? 'Filtrar bases de datos...'
+              : 'Filtrar tablas...',
           onChanged: (v) => setState(() => _query = v),
         ),
       ],
@@ -214,60 +228,77 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
         ),
       );
     }
-    if (_viewModel.database == null) {
-      return const Center(child: Text('Elige una base de datos para ver sus tablas'));
-    }
 
     final query = _query.trim().toLowerCase();
+    final names = _pickingDatabase ? _viewModel.databases : _viewModel.tables;
     final visible = [
-      for (final table in _viewModel.tables)
-        if (table.toLowerCase().contains(query)) table,
+      for (final name in names)
+        if (name.toLowerCase().contains(query)) name,
     ];
     return Column(
       children: [
         Container(
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-          child: Text('TABLAS (${visible.length})', style: _headingStyle),
+          child: Text(
+            '${_pickingDatabase ? 'BASES DE DATOS' : 'TABLAS'} (${visible.length})',
+            style: _headingStyle,
+          ),
         ),
         Expanded(
           child: visible.isEmpty
               ? Center(
-                  child: Text(query.isEmpty ? 'No hay tablas' : 'Sin resultados'),
+                  child: Text(
+                    query.isNotEmpty
+                        ? 'Sin resultados'
+                        : _pickingDatabase
+                        ? 'No hay bases de datos'
+                        : 'No hay tablas',
+                  ),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   itemCount: visible.length,
-                  itemBuilder: (context, i) => _buildTable(visible[i]),
+                  itemBuilder: (context, i) => _buildItem(visible[i]),
                 ),
         ),
       ],
     );
   }
 
-  Widget _buildTable(String name) => Card(
+  Widget _buildItem(String name) => Card(
     margin: const EdgeInsets.only(bottom: 8),
     color: Colors.white,
     surfaceTintColor: Colors.transparent,
     elevation: 1,
+    clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
       side: const BorderSide(color: AppColors.border),
     ),
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          const Icon(Icons.table_chart_outlined, size: 20, color: AppColors.blue),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              name,
-              overflow: TextOverflow.ellipsis,
-              style: _codeStyle,
+    child: InkWell(
+      onTap: _pickingDatabase ? () => _viewModel.selectDatabase(name) : null,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Icon(
+              _pickingDatabase ? Icons.storage : Icons.table_chart_outlined,
+              size: 20,
+              color: AppColors.blue,
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                name,
+                overflow: TextOverflow.ellipsis,
+                style: _codeStyle,
+              ),
+            ),
+            if (_pickingDatabase)
+              const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
+          ],
+        ),
       ),
     ),
   );

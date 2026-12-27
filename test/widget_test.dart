@@ -307,6 +307,42 @@ void main() {
     expect(find.text('ahora'), findsOneWidget);
   });
 
+  testWidgets('explorer lists the databases when none is selected', (
+    tester,
+  ) async {
+    await ConnectionStorage().save(
+      DbConnection(
+        id: '1',
+        name: 'DB 1',
+        host: 'good',
+        port: 3306,
+        user: 'root',
+        password: '',
+      ),
+    );
+    final service = FakeMysqlService();
+    await pumpApp(tester, service);
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('BASES DE DATOS (2)'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'AP');
+    await tester.pump();
+    expect(find.text('BASES DE DATOS (1)'), findsOneWidget);
+    expect(find.widgetWithText(Card, 'other'), findsNothing);
+
+    await tester.tap(find.widgetWithText(Card, 'app'));
+    await tester.pumpAndSettle();
+    expect(service.session.current, 'app');
+    // The filter typed for the databases does not apply to the tables.
+    expect(find.text('TABLAS (3)'), findsOneWidget);
+    expect(find.text('Filtrar tablas...'), findsOneWidget);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      isEmpty,
+    );
+  });
+
   testWidgets('explorer shows the error and reconnects', (tester) async {
     await ConnectionStorage().save(_connection('1', 'good'));
     final service = FakeMysqlService()..session.broken = true;
