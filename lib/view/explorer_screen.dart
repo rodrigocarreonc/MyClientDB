@@ -271,7 +271,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   }
 
   Widget _buildItem(String name) => Card(
-    margin: const EdgeInsets.only(bottom: 8),
+    margin: const EdgeInsets.only(bottom: 10),
     color: Colors.white,
     surfaceTintColor: Colors.transparent,
     elevation: 1,
@@ -283,24 +283,24 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     child: InkWell(
       onTap: _pickingDatabase ? () => _viewModel.selectDatabase(name) : null,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: Row(
           children: [
             Icon(
               _pickingDatabase ? Icons.storage : Icons.table_chart_outlined,
-              size: 20,
+              size: 24,
               color: AppColors.blue,
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Text(
                 name,
                 overflow: TextOverflow.ellipsis,
-                style: _codeStyle,
+                style: _codeStyle.copyWith(fontSize: 16),
               ),
             ),
             if (_pickingDatabase)
-              const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
+              const Icon(Icons.chevron_right, size: 24, color: AppColors.muted),
           ],
         ),
       ),
