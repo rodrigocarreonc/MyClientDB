@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
@@ -7,6 +9,28 @@ import 'package:myclientdb/view/results_table.dart';
 import 'package:myclientdb/view/shared_widgets.dart';
 import 'package:myclientdb/view/sql_editor.dart';
 import 'package:myclientdb/viewmodel/explorer_viewmodel.dart';
+
+const _gap = 8.0;
+
+/// Width to add to each item so that one is clearly cut at the edge of the
+/// screen, which shows that the bar scrolls.
+double _peekingExtra(List<double> widths, double available) {
+  var start = 0.0;
+  for (final (i, width) in widths.indexed) {
+    if (start + width > available) {
+      final visible = (available - start) / width;
+      if (visible >= 0.25 && visible <= 0.75) return 0;
+      // Almost whole: push it out to its half.
+      if (visible > 0.75) return i == 0 ? 0 : (visible - 0.5) * width / i;
+      // Barely visible: push out the previous one instead.
+      if (i < 2) return 0;
+      final previous = widths[i - 1];
+      return (available - (start - _gap - previous / 2)) / (i - 1);
+    }
+    start += width + _gap;
+  }
+  return 0;
+}
 
 /// Writes and runs SQL on the connection of [viewModel].
 class SqlConsole extends StatefulWidget {
@@ -28,6 +52,7 @@ class _SqlConsoleState extends State<SqlConsole> {
     fontFamily: 'monospace',
     fontFamilyFallback: ['Menlo'],
     fontSize: 13,
+    letterSpacing: 0,
     color: AppColors.text,
   );
   static const _snippets = [
@@ -206,59 +231,77 @@ class _SqlConsoleState extends State<SqlConsole> {
     decoration: const BoxDecoration(
       border: Border.symmetric(horizontal: BorderSide(color: AppColors.border)),
     ),
-    child: ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        final tables = _controller.suggestTables(widget.viewModel.tables);
-        return SingleChildScrollView(
-          // Back to the start when suggestions appear, so they are seen.
-          key: ValueKey(tables.isEmpty),
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Row(
-            children: [
-              for (final table in tables)
-                _buildSnippet(
-                  table,
-                  () => _controller.completeTable(table),
-                  isTable: true,
-                ),
-              for (final snippet in _snippets)
-                _buildSnippet(snippet, () => _controller.insert(snippet)),
-            ],
-          ),
-        );
-      },
+    child: LayoutBuilder(
+      builder: (context, constraints) => ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) {
+          const margin = 10.0;
+          final charWidth = codeCharWidth(
+            _codeStyle,
+            MediaQuery.textScalerOf(context),
+          );
+          final tables = _controller.suggestTables(widget.viewModel.tables);
+          final items = [
+            for (final table in tables)
+              (
+                text: table,
+                isTable: true,
+                width: table.length * charWidth + 48,
+                onPressed: () => _controller.completeTable(table),
+              ),
+            for (final snippet in _snippets)
+              (
+                text: snippet,
+                isTable: false,
+                width: max(36.0, snippet.length * charWidth + 24),
+                onPressed: () => _controller.insert(snippet),
+              ),
+          ];
+          final extra = _peekingExtra([
+            for (final item in items) item.width,
+          ], constraints.maxWidth - margin);
+          return SingleChildScrollView(
+            // Back to the start when suggestions appear, so they are seen.
+            key: ValueKey(tables.isEmpty),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: margin, vertical: 6),
+            child: Row(
+              spacing: _gap,
+              children: [
+                for (final item in items)
+                  SizedBox(
+                    width: item.width + extra,
+                    child: _buildSnippet(item.text, item.onPressed, item.isTable),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     ),
   );
 
-  Widget _buildSnippet(
-    String text,
-    VoidCallback onPressed, {
-    bool isTable = false,
-  }) => Padding(
-    padding: const EdgeInsets.only(right: 8),
-    child: OutlinedButton.icon(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(36, 36),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.standard,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        backgroundColor: Colors.white,
-        foregroundColor: isTable
-            ? AppColors.green
-            : text.length > 1
-            ? AppColors.blue
-            : AppColors.text,
-        side: BorderSide(color: isTable ? AppColors.green : AppColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-        textStyle: _codeStyle,
-      ),
-      icon: isTable ? const Icon(Icons.table_chart_outlined, size: 16) : null,
-      label: Text(text),
-    ),
-  );
+  Widget _buildSnippet(String text, VoidCallback onPressed, bool isTable) =>
+      OutlinedButton.icon(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(36, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          backgroundColor: Colors.white,
+          foregroundColor: isTable
+              ? AppColors.green
+              : text.length > 1
+              ? AppColors.blue
+              : AppColors.text,
+          side: BorderSide(color: isTable ? AppColors.green : AppColors.border),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+          textStyle: _codeStyle,
+        ),
+        icon: isTable ? const Icon(Icons.table_chart_outlined, size: 16) : null,
+        label: Text(text, maxLines: 1, softWrap: false),
+      );
 
   Widget _buildStatus() {
     final viewModel = widget.viewModel;

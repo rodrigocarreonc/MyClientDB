@@ -17,6 +17,18 @@ class EnvironmentStrip extends StatelessWidget {
   );
 }
 
+/// Width of any character of a monospace [style].
+double codeCharWidth(TextStyle style, TextScaler scaler) {
+  final painter = TextPainter(
+    text: TextSpan(text: 'M', style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: scaler,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
+
 /// Square outlined button used in the app bars.
 class OutlinedIconButton extends StatelessWidget {
   final String tooltip;

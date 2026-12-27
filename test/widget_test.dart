@@ -10,6 +10,7 @@ import 'package:myclientdb/model/mysql_service.dart';
 import 'package:myclientdb/model/query_result.dart';
 import 'package:myclientdb/model/sql_text.dart';
 import 'package:myclientdb/view/relative_time.dart';
+import 'package:myclientdb/view/sql_console.dart';
 import 'package:myclientdb/view/sql_editor.dart';
 import 'package:mysql_client/exception.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
@@ -548,6 +549,38 @@ void main() {
       'SELECT * FROM invoices ',
     );
     expect(find.widgetWithText(OutlinedButton, 'invoices'), findsNothing);
+  });
+
+  testWidgets('snippet bar always shows a cut item', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    final viewModel = ExplorerViewModel(
+      _connection('1', 'good'),
+      FakeMysqlService(),
+      ConnectionStorage(),
+      () {},
+    )..tables = ['users', 'user_roles', 'active_users', 'invoices'];
+    for (final width in [320.0, 360.0, 375.0, 393.0, 412.0, 430.0, 480.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SqlConsole(viewModel: viewModel, keyboardOpen: true),
+        ),
+      );
+      for (final sql in ['', 'SELECT * FROM us']) {
+        await tester.enterText(find.byType(TextField), sql);
+        await tester.pumpAndSettle();
+        final buttons = find.byType(OutlinedButton);
+        final cut = [
+          for (var i = 0; i < buttons.evaluate().length; i++)
+            tester.getRect(buttons.at(i)),
+        ].where((r) => r.left < width && r.right > width);
+        final reason = '$width "$sql"';
+        expect(cut, hasLength(1), reason: reason);
+        final visible = (width - cut.single.left) / cut.single.width;
+        expect(visible, inInclusiveRange(0.25, 0.75), reason: reason);
+      }
+    }
   });
 
   test('snippets are typed at the cursor', () {

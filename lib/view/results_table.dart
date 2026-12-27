@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:myclientdb/model/query_result.dart';
 import 'package:myclientdb/view/app_colors.dart';
+import 'package:myclientdb/view/shared_widgets.dart';
 
 /// Rows of a query, scrollable both ways, with the header always visible.
 class ResultsTable extends StatefulWidget {
@@ -36,13 +37,10 @@ class _ResultsTableState extends State<ResultsTable> {
 
   /// Fixed widths let the list build only the rows on screen.
   List<double> _columnWidths(TextScaler scaler) {
-    final painter = TextPainter(
-      text: TextSpan(text: 'M', style: _style.copyWith(fontWeight: FontWeight.w600)),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout();
-    final charWidth = painter.width;
-    painter.dispose();
+    final charWidth = codeCharWidth(
+      _style.copyWith(fontWeight: FontWeight.w600),
+      scaler,
+    );
     return [
       for (final (i, name) in widget.result.columns.indexed)
         widget.result.rows
