@@ -68,8 +68,60 @@ void main() {
       );
       addTearDown(session.close);
       expect(await session.databases(), contains('app_test'));
-      expect(await session.tables('app_test'), ['a_view', 'users']);
+      expect(
+        await session.tables('app_test'),
+        containsAllInOrder(['a_view', 'users']),
+      );
       expect(await session.tables("it's \\ missing"), isEmpty);
+    });
+
+    test('runs queries with a row limit, NULLs and errors', () async {
+      final session = await MysqlService().open(
+        DbConnection(
+          id: '1',
+          host: host!,
+          port: port,
+          user: 'root',
+          password: 'test',
+        ),
+      );
+      addTearDown(session.close);
+      expect(await session.currentDatabase(), isNull);
+      await session.useDatabase('app_test');
+      expect(await session.currentDatabase(), 'app_test');
+
+      await session.execute('CREATE TABLE IF NOT EXISTS digits (n INT, t TEXT)');
+      await session.execute('DELETE FROM digits');
+      final inserted = await session.execute(
+        "INSERT INTO digits VALUES (0,NULL),(1,'ñ; 😀'),(2,''),(3,''),(4,''),"
+        "(5,''),(6,''),(7,''),(8,''),(9,'')",
+      );
+      expect(inserted.affectedRows, 10);
+
+      final some = await session.execute(
+        'SELECT n, t FROM digits ORDER BY n LIMIT 2;',
+      );
+      expect(some.columns, ['n', 't']);
+      expect(some.rows, [
+        ['0', null],
+        ['1', 'ñ; 😀'],
+      ]);
+
+      const all = 'SELECT a.n FROM digits a, digits b, digits c, digits d';
+      expect(
+        (await session.execute(all)).rows,
+        hasLength(MysqlSession.maxRows),
+      );
+      expect((await session.execute('$all LIMIT 1500')).rows, hasLength(1500));
+
+      await expectLater(session.execute('SELECT nope'), failsWith('1054'));
+      expect((await session.execute('SELECT 5')).rows, [
+        ['5'],
+      ]);
+      await expectLater(
+        session.execute("SELECT UNHEX('FF00')"),
+        throwsFormatException,
+      );
     });
   }, skip: host == null ? 'MYSQL_TEST_HOST is not set' : false);
 }
