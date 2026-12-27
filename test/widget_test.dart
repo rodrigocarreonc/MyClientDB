@@ -7,7 +7,12 @@ import 'package:myclientdb/main.dart';
 import 'package:myclientdb/model/connection_storage.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/model/query_result.dart';
+import 'package:myclientdb/model/sql_text.dart';
 import 'package:myclientdb/view/relative_time.dart';
+import 'package:myclientdb/view/sql_console.dart';
+import 'package:myclientdb/view/sql_editor.dart';
+import 'package:mysql_client/exception.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
 import 'package:myclientdb/viewmodel/explorer_viewmodel.dart';
@@ -31,6 +36,33 @@ class FakeMysqlService extends MysqlService {
 class FakeSession implements MysqlSession {
   bool closed = false;
   bool broken = false;
+  String? current;
+  final executed = <String>[];
+
+  @override
+  Future<void> useDatabase(String name) async => current = name;
+
+  @override
+  Future<String?> currentDatabase() async => current;
+
+  @override
+  Future<QueryResult> execute(String sql) async {
+    executed.add(sql);
+    if (sql == 'bad') throw const MySQLServerException('Syntax error', 1064);
+    if (sql == 'lost') throw QueryTimeoutException();
+    if (sql.startsWith('USE')) current = 'other';
+    if (!sql.startsWith('SELECT')) {
+      return const QueryResult(affectedRows: 3, elapsedMs: 5);
+    }
+    return const QueryResult(
+      columns: ['id', 'name'],
+      rows: [
+        ['1204', 'Carlos'],
+        ['1203', null],
+      ],
+      elapsedMs: 28,
+    );
+  }
 
   @override
   Future<List<String>> databases() async => ['app', 'other'];
@@ -65,7 +97,11 @@ class PendingMysqlService extends MysqlService {
   }
 }
 
-DbConnection _connection(String id, String host) => DbConnection(
+DbConnection _connection(
+  String id,
+  String host, [
+  Environment environment = Environment.staging,
+]) => DbConnection(
   id: id,
   name: 'DB $id',
   host: host,
@@ -74,7 +110,7 @@ DbConnection _connection(String id, String host) => DbConnection(
   password: 'secret',
   database: 'app',
   secure: false,
-  environment: Environment.staging,
+  environment: environment,
 );
 
 void main() {
@@ -288,12 +324,275 @@ void main() {
 
   test('explorer closed while connecting still closes the session', () async {
     final service = PendingMysqlService();
-    final viewModel = ExplorerViewModel(_connection('1', 'good'), service, () {});
+    final viewModel = ExplorerViewModel(_connection('1', 'good'), service, ConnectionStorage(), () {});
     final connecting = viewModel.connect();
     viewModel.dispose();
     service.pending.complete();
     await connecting;
     expect(service.session.closed, isTrue);
+  });
+
+  testWidgets('console runs queries, shows errors and keeps history', (
+    tester,
+  ) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    final service = FakeMysqlService();
+    await pumpApp(tester, service);
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Consola SQL'));
+    await tester.pumpAndSettle();
+
+    final editor = find.descendant(
+      of: find.byType(SqlEditor),
+      matching: find.byType(TextField),
+    );
+    Future<void> run(String sql) async {
+      await tester.enterText(editor, sql);
+      await tester.tap(find.text('Ejecutar'));
+      await tester.pumpAndSettle();
+    }
+
+    await run('SELECT 1');
+    expect(find.text('2 filas en 28 ms'), findsOneWidget);
+    expect(find.text('Carlos'), findsOneWidget);
+    expect(find.text('NULL'), findsOneWidget);
+
+    await run('UPDATE x');
+    expect(find.text('3 filas afectadas en 5 ms'), findsOneWidget);
+    await run('bad');
+    expect(find.text('Syntax error (1064)'), findsOneWidget);
+
+    await run('SELECT 1; DELETE FROM x');
+    expect(find.text('Ejecuta una sola sentencia a la vez.'), findsOneWidget);
+    expect(service.session.executed, ['SELECT 1', 'UPDATE x', 'bad']);
+
+    await run('USE other');
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('other')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Historial'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'UPDATE x'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(editor).controller!.text, 'UPDATE x');
+    expect(await ConnectionStorage().loadHistory('1'), [
+      'USE other',
+      'bad',
+      'UPDATE x',
+      'SELECT 1',
+    ]);
+
+    // Back goes to the tables first, and only then leaves.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Filtrar tablas...'), findsOneWidget);
+    expect(service.session.closed, isFalse);
+  });
+
+  testWidgets('console confirms changes in production only', (tester) async {
+    await ConnectionStorage().save(
+      _connection('1', 'good', Environment.production),
+    );
+    final service = FakeMysqlService();
+    await pumpApp(tester, service);
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Consola SQL'));
+    await tester.pumpAndSettle();
+    Future<void> run(String sql) async {
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(SqlEditor),
+          matching: find.byType(TextField),
+        ),
+        sql,
+      );
+      await tester.tap(find.text('Ejecutar'));
+      await tester.pumpAndSettle();
+    }
+
+    await run('SELECT 1');
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await run('DELETE FROM x');
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(service.session.executed, ['SELECT 1']);
+
+    await run('DELETE FROM x');
+    await tester.tap(find.text('Sí, ejecutar'));
+    await tester.pumpAndSettle();
+    expect(service.session.executed, ['SELECT 1', 'DELETE FROM x']);
+  });
+
+  test('isReadOnly', () {
+    for (final sql in [
+      'select 1',
+      '-- delete\nSELECT * FROM a',
+      '(SELECT 1) UNION (SELECT 2)',
+      "WITH a AS (SELECT 'delete') SELECT * FROM a",
+      'SHOW TABLES',
+      'use app',
+    ]) {
+      expect(isReadOnly(sql), isTrue, reason: sql);
+    }
+    for (final sql in [
+      'DELETE FROM a',
+      '/* select */ UPDATE a SET b = 1',
+      'WITH a AS (SELECT 1) DELETE FROM b',
+      'DROP TABLE a',
+      'CALL selected()',
+      'SET GLOBAL a = 1',
+      'selection',
+    ]) {
+      expect(isReadOnly(sql), isFalse, reason: sql);
+    }
+  });
+
+  test('console reconnects after losing the connection', () async {
+    final service = FakeMysqlService();
+    final viewModel = ExplorerViewModel(
+      _connection('1', 'good'),
+      service,
+      ConnectionStorage(),
+      () {},
+    );
+    await viewModel.connect();
+    await viewModel.runQuery('lost');
+    expect(viewModel.queryError, contains('Puede seguir ejecutándose'));
+    expect(viewModel.latencyMs, isNull);
+
+    service.session.closed = false;
+    await viewModel.runQuery('SELECT 1');
+    expect(service.session.closed, isTrue);
+    expect(viewModel.queryResult!.rows, hasLength(2));
+    expect(viewModel.errorMessage, isNull);
+    expect(viewModel.database, 'app');
+  });
+
+  test('detects several statements, ignoring strings and comments', () {
+    expect(hasMultipleStatements('SELECT 1;'), isFalse);
+    expect(hasMultipleStatements('SELECT 1; -- done; bye\n'), isFalse);
+    expect(hasMultipleStatements("SELECT 'a;b', \"c;d\", `e;f`;"), isFalse);
+    expect(hasMultipleStatements(r"SELECT 'it\'s; ok', 'it''s; ok'"), isFalse);
+    expect(hasMultipleStatements('/* a; b */ SELECT 1 # c; d'), isFalse);
+    expect(hasMultipleStatements('SELECT 1; SELECT 2'), isTrue);
+    expect(hasMultipleStatements("SELECT 'a'; DROP TABLE b"), isTrue);
+    expect(hasMultipleStatements('SELECT 5--3; SELECT 2'), isTrue);
+    expect(changesSchema('-- note\nuse app'), isTrue);
+    expect(changesSchema('SELECT * FROM users'), isFalse);
+    expect(bareSql(' -- nothing'), isEmpty);
+  });
+
+  test('suggests and completes tables', () {
+    final controller = SqlController();
+    const tables = ['active_users', 'order', 'my-table', 'users'];
+    List<String> typing(String sql) {
+      controller.value = TextEditingValue(
+        text: sql,
+        selection: TextSelection.collapsed(offset: sql.length),
+      );
+      return controller.suggestTables(tables);
+    }
+
+    String completing(String sql, String table) {
+      typing(sql);
+      controller.completeTable(table);
+      return controller.text;
+    }
+
+    expect(typing('SELECT us'), isEmpty);
+    expect(typing('SELECT * FROM'), isEmpty);
+    expect(typing('SELECT * FROM '), tables);
+    expect(typing('SELECT *\nfrom US'), ['users', 'active_users']);
+    expect(typing('SELECT * FROM users'), ['active_users']);
+    expect(typing('SELECT * FROM users '), isEmpty);
+    expect(typing('SELECT * FROM a JOIN or'), ['order']);
+
+    expect(completing('SELECT * FROM us', 'users'), 'SELECT * FROM users ');
+    expect(completing('UPDATE `us', 'users'), 'UPDATE users ');
+    expect(completing('INSERT INTO or', 'order'), 'INSERT INTO `order` ');
+    expect(completing('DROP TABLE ', 'my-table'), 'DROP TABLE `my-table` ');
+
+    // With text after the cursor.
+    controller.value = const TextEditingValue(
+      text: 'SELECT * FROM us WHERE id = 1',
+      selection: TextSelection.collapsed(offset: 16),
+    );
+    controller.completeTable('users');
+    expect(controller.text, 'SELECT * FROM users WHERE id = 1');
+    expect(controller.selection.baseOffset, 19);
+  });
+
+  testWidgets('console suggests tables of the selected database', (
+    tester,
+  ) async {
+    await ConnectionStorage().save(_connection('1', 'good'));
+    await pumpApp(tester);
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Consola SQL'));
+    await tester.pumpAndSettle();
+    final editor = find.descendant(
+      of: find.byType(SqlEditor),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(editor, 'SELECT * FROM inv');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'invoices'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(editor).controller!.text,
+      'SELECT * FROM invoices ',
+    );
+    expect(find.widgetWithText(OutlinedButton, 'invoices'), findsNothing);
+  });
+
+  testWidgets('snippet bar always shows a cut item', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    final viewModel = ExplorerViewModel(
+      _connection('1', 'good'),
+      FakeMysqlService(),
+      ConnectionStorage(),
+      () {},
+    )..tables = ['users', 'user_roles', 'active_users', 'invoices'];
+    for (final width in [320.0, 360.0, 375.0, 393.0, 412.0, 430.0, 480.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SqlConsole(viewModel: viewModel, keyboardOpen: true),
+        ),
+      );
+      for (final sql in ['', 'SELECT * FROM us']) {
+        await tester.enterText(find.byType(TextField), sql);
+        await tester.pumpAndSettle();
+        final buttons = find.byType(OutlinedButton);
+        final cut = [
+          for (var i = 0; i < buttons.evaluate().length; i++)
+            tester.getRect(buttons.at(i)),
+        ].where((r) => r.left < width && r.right > width);
+        final reason = '$width "$sql"';
+        expect(cut, hasLength(1), reason: reason);
+        final visible = (width - cut.single.left) / cut.single.width;
+        expect(visible, inInclusiveRange(0.25, 0.75), reason: reason);
+      }
+    }
+  });
+
+  test('snippets are typed at the cursor', () {
+    final controller = SqlController()
+      ..insert('SELECT')
+      ..insert('*')
+      ..insert('FROM');
+    expect(controller.text, 'SELECT * FROM ');
+    controller.selection = const TextSelection(baseOffset: 7, extentOffset: 8);
+    controller.insert("'");
+    expect(controller.text, "SELECT ' FROM ");
+    expect(controller.selection.baseOffset, 8);
   });
 
   testWidgets('edits in place and deletes', (tester) async {
