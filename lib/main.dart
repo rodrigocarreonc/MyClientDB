@@ -23,7 +23,9 @@ class MyApp extends StatelessWidget {
           ConnectionListViewModel(ConnectionStorage(), mysqlService)..load(),
       child: MaterialApp(
         title: 'MyClientDB',
+        // Follows the system setting: themeMode is ThemeMode.system by default.
         theme: _theme(AppColors.light, Brightness.light),
+        darkTheme: _theme(AppColors.dark, Brightness.dark),
         home: const ConnectionListScreen(),
       ),
     );
