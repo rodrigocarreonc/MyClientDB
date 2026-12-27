@@ -7,7 +7,9 @@ import 'package:myclientdb/main.dart';
 import 'package:myclientdb/model/connection_storage.dart';
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
+import 'package:myclientdb/model/sql_text.dart';
 import 'package:myclientdb/view/relative_time.dart';
+import 'package:myclientdb/view/sql_editor.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:myclientdb/viewmodel/connection_viewmodel.dart';
 import 'package:myclientdb/viewmodel/explorer_viewmodel.dart';
@@ -294,6 +296,32 @@ void main() {
     service.pending.complete();
     await connecting;
     expect(service.session.closed, isTrue);
+  });
+
+  test('detects several statements, ignoring strings and comments', () {
+    expect(hasMultipleStatements('SELECT 1;'), isFalse);
+    expect(hasMultipleStatements('SELECT 1; -- done; bye\n'), isFalse);
+    expect(hasMultipleStatements("SELECT 'a;b', \"c;d\", `e;f`;"), isFalse);
+    expect(hasMultipleStatements(r"SELECT 'it\'s; ok', 'it''s; ok'"), isFalse);
+    expect(hasMultipleStatements('/* a; b */ SELECT 1 # c; d'), isFalse);
+    expect(hasMultipleStatements('SELECT 1; SELECT 2'), isTrue);
+    expect(hasMultipleStatements("SELECT 'a'; DROP TABLE b"), isTrue);
+    expect(hasMultipleStatements('SELECT 5--3; SELECT 2'), isTrue);
+    expect(changesSchema('-- note\nuse app'), isTrue);
+    expect(changesSchema('SELECT * FROM users'), isFalse);
+    expect(bareSql(' -- nothing'), isEmpty);
+  });
+
+  test('snippets are typed at the cursor', () {
+    final controller = SqlController()
+      ..insert('SELECT')
+      ..insert('*')
+      ..insert('FROM');
+    expect(controller.text, 'SELECT * FROM ');
+    controller.selection = const TextSelection(baseOffset: 7, extentOffset: 8);
+    controller.insert("'");
+    expect(controller.text, "SELECT ' FROM ");
+    expect(controller.selection.baseOffset, 8);
   });
 
   testWidgets('edits in place and deletes', (tester) async {
