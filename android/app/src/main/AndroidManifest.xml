@@ -3,7 +3,7 @@
     <!-- No backup: restored entries could not be decrypted on another device. -->
     <application
         android:allowBackup="false"
-        android:label="myclientdb"
+        android:label="MyClientDB"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
