@@ -3,6 +3,7 @@ import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/view/app_colors.dart';
 import 'package:myclientdb/view/shared_widgets.dart';
 import 'package:myclientdb/view/sql_console.dart';
+import 'package:myclientdb/view/sql_editor.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:provider/provider.dart';
 
@@ -20,7 +21,11 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     widget.connection,
   );
   String _query = '';
+
+  /// Without a database selected, the screen lists them all to pick one.
+  late bool _pickingDatabase = _viewModel.database == null;
   int _tab = 0;
+  final _sqlController = SqlController();
 
   static const _codeStyle = TextStyle(
     fontFamily: 'monospace',
@@ -38,12 +43,21 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   @override
   void initState() {
     super.initState();
+    _viewModel.addListener(_resetFilter);
     _viewModel.connect();
+  }
+
+  /// The filter for databases makes no sense for tables, and vice versa.
+  void _resetFilter() {
+    if (_pickingDatabase == (_viewModel.database == null)) return;
+    _pickingDatabase = !_pickingDatabase;
+    _query = '';
   }
 
   @override
   void dispose() {
     _viewModel.dispose();
+    _sqlController.dispose();
     super.dispose();
   }
 
@@ -63,6 +77,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
             _buildTablesTab(),
             SqlConsole(
               viewModel: _viewModel,
+              controller: _sqlController,
               keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
             ),
           ],
@@ -75,6 +90,17 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   void _selectTab(int index) {
     FocusScope.of(context).unfocus();
     setState(() => _tab = index);
+  }
+
+  /// Shows the rows of [table] in the console.
+  Future<void> _openTable(String table) async {
+    final draft = _sqlController.text.trim();
+    final sql = 'SELECT * FROM ${sqlName(table)};';
+    _sqlController.replaceAll(sql);
+    _selectTab(1);
+    // What was written there can still be recovered from the history.
+    if (draft.isNotEmpty) await _viewModel.remember(draft);
+    if (mounted) await _viewModel.runQuery(sql);
   }
 
   Widget _buildTablesTab() => Scaffold(
@@ -144,15 +170,21 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Base de datos',
-          style: TextStyle(fontSize: 13, color: AppColors.muted),
-        ),
-        const SizedBox(height: 6),
-        _buildDatabasePicker(),
-        const SizedBox(height: 12),
+        // The list below already serves to pick the first one.
+        if (!_pickingDatabase) ...[
+          const Text(
+            'Base de datos',
+            style: TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+          const SizedBox(height: 6),
+          _buildDatabasePicker(),
+          const SizedBox(height: 12),
+        ],
         SearchField(
-          hint: 'Filtrar tablas...',
+          key: ValueKey(_pickingDatabase),
+          hint: _pickingDatabase
+              ? 'Filtrar bases de datos...'
+              : 'Filtrar tablas...',
           onChanged: (v) => setState(() => _query = v),
         ),
       ],
@@ -172,7 +204,8 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
         borderRadius: BorderRadius.circular(8),
         icon: const Icon(Icons.expand_more, size: 20, color: AppColors.muted),
         style: _codeStyle,
-        hint: const Text('Selecciona una base de datos'),
+        // Shown until the list of databases arrives.
+        hint: Text(_viewModel.database!),
         value: _viewModel.database,
         items: [
           for (final name in _viewModel.databases)
@@ -214,60 +247,78 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
         ),
       );
     }
-    if (_viewModel.database == null) {
-      return const Center(child: Text('Elige una base de datos para ver sus tablas'));
-    }
 
     final query = _query.trim().toLowerCase();
+    final names = _pickingDatabase ? _viewModel.databases : _viewModel.tables;
     final visible = [
-      for (final table in _viewModel.tables)
-        if (table.toLowerCase().contains(query)) table,
+      for (final name in names)
+        if (name.toLowerCase().contains(query)) name,
     ];
     return Column(
       children: [
         Container(
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-          child: Text('TABLAS (${visible.length})', style: _headingStyle),
+          child: Text(
+            '${_pickingDatabase ? 'BASES DE DATOS' : 'TABLAS'} (${visible.length})',
+            style: _headingStyle,
+          ),
         ),
         Expanded(
           child: visible.isEmpty
               ? Center(
-                  child: Text(query.isEmpty ? 'No hay tablas' : 'Sin resultados'),
+                  child: Text(
+                    query.isNotEmpty
+                        ? 'Sin resultados'
+                        : _pickingDatabase
+                        ? 'No hay bases de datos'
+                        : 'No hay tablas',
+                  ),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   itemCount: visible.length,
-                  itemBuilder: (context, i) => _buildTable(visible[i]),
+                  itemBuilder: (context, i) => _buildItem(visible[i]),
                 ),
         ),
       ],
     );
   }
 
-  Widget _buildTable(String name) => Card(
-    margin: const EdgeInsets.only(bottom: 8),
+  Widget _buildItem(String name) => Card(
+    margin: const EdgeInsets.only(bottom: 10),
     color: Colors.white,
     surfaceTintColor: Colors.transparent,
     elevation: 1,
+    clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
       side: const BorderSide(color: AppColors.border),
     ),
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          const Icon(Icons.table_chart_outlined, size: 20, color: AppColors.blue),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              name,
-              overflow: TextOverflow.ellipsis,
-              style: _codeStyle,
+    child: InkWell(
+      onTap: () => _pickingDatabase
+          ? _viewModel.selectDatabase(name)
+          : _openTable(name),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        child: Row(
+          children: [
+            Icon(
+              _pickingDatabase ? Icons.storage : Icons.table_chart_outlined,
+              size: 24,
+              color: AppColors.blue,
             ),
-          ),
-        ],
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                name,
+                overflow: TextOverflow.ellipsis,
+                style: _codeStyle.copyWith(fontSize: 16),
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 24, color: AppColors.muted),
+          ],
+        ),
       ),
     ),
   );
