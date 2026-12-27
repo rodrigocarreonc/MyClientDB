@@ -325,6 +325,7 @@ void main() {
     await tester.tap(find.text('DB 1'));
     await tester.pumpAndSettle();
     expect(find.text('BASES DE DATOS (2)'), findsOneWidget);
+    expect(find.byType(DropdownButton<String>), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'AP');
     await tester.pump();
@@ -334,6 +335,7 @@ void main() {
     await tester.tap(find.widgetWithText(Card, 'app'));
     await tester.pumpAndSettle();
     expect(service.session.current, 'app');
+    expect(find.byType(DropdownButton<String>), findsOneWidget);
     // The filter typed for the databases does not apply to the tables.
     expect(find.text('TABLAS (3)'), findsOneWidget);
     expect(find.text('Filtrar tablas...'), findsOneWidget);

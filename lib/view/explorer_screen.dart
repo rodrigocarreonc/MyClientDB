@@ -155,13 +155,16 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Base de datos',
-          style: TextStyle(fontSize: 13, color: AppColors.muted),
-        ),
-        const SizedBox(height: 6),
-        _buildDatabasePicker(),
-        const SizedBox(height: 12),
+        // The list below already serves to pick the first one.
+        if (!_pickingDatabase) ...[
+          const Text(
+            'Base de datos',
+            style: TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+          const SizedBox(height: 6),
+          _buildDatabasePicker(),
+          const SizedBox(height: 12),
+        ],
         SearchField(
           key: ValueKey(_pickingDatabase),
           hint: _pickingDatabase
@@ -186,7 +189,8 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
         borderRadius: BorderRadius.circular(8),
         icon: const Icon(Icons.expand_more, size: 20, color: AppColors.muted),
         style: _codeStyle,
-        hint: const Text('Selecciona una base de datos'),
+        // Shown until the list of databases arrives.
+        hint: Text(_viewModel.database!),
         value: _viewModel.database,
         items: [
           for (final name in _viewModel.databases)
