@@ -35,17 +35,23 @@ double _peekingExtra(List<double> widths, double available) {
 /// Writes and runs SQL on the connection of [viewModel].
 class SqlConsole extends StatefulWidget {
   final ExplorerViewModel viewModel;
+  final SqlController controller;
 
   /// While typing, the editor takes the place of the results.
   final bool keyboardOpen;
-  const SqlConsole({super.key, required this.viewModel, required this.keyboardOpen});
+  const SqlConsole({
+    super.key,
+    required this.viewModel,
+    required this.controller,
+    required this.keyboardOpen,
+  });
 
   @override
   State<SqlConsole> createState() => _SqlConsoleState();
 }
 
 class _SqlConsoleState extends State<SqlConsole> {
-  final _controller = SqlController();
+  SqlController get _controller => widget.controller;
   final _focusNode = FocusNode();
 
   static const _codeStyle = TextStyle(
@@ -62,7 +68,6 @@ class _SqlConsoleState extends State<SqlConsole> {
 
   @override
   void dispose() {
-    _controller.dispose();
     _focusNode.dispose();
     super.dispose();
   }
@@ -149,10 +154,7 @@ class _SqlConsoleState extends State<SqlConsole> {
             ),
     );
     if (sql != null && mounted) {
-      _controller.value = TextEditingValue(
-        text: sql,
-        selection: TextSelection.collapsed(offset: sql.length),
-      );
+      _controller.replaceAll(sql);
     }
   }
 

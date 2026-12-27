@@ -345,6 +345,41 @@ void main() {
     );
   });
 
+  testWidgets('tapping a table runs its SELECT in the console', (
+    tester,
+  ) async {
+    await ConnectionStorage().save(
+      _connection('1', 'good', Environment.production),
+    );
+    final service = FakeMysqlService();
+    await pumpApp(tester, service);
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Consola SQL'));
+    await tester.pumpAndSettle();
+    final editor = find.descendant(
+      of: find.byType(SqlEditor),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(editor, 'UPDATE draft');
+    await tester.tap(find.text('Explorar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(Card, 'users'));
+    await tester.pumpAndSettle();
+    expect(service.session.executed, ['SELECT * FROM users;']);
+    expect(
+      tester.widget<TextField>(editor).controller!.text,
+      'SELECT * FROM users;',
+    );
+    expect(find.text('2 filas en 28 ms'), findsOneWidget);
+    // The replaced draft is not lost.
+    expect(await ConnectionStorage().loadHistory('1'), [
+      'SELECT * FROM users;',
+      'UPDATE draft',
+    ]);
+  });
+
   testWidgets('explorer shows the error and reconnects', (tester) async {
     await ConnectionStorage().save(_connection('1', 'good'));
     final service = FakeMysqlService()..session.broken = true;
@@ -550,6 +585,8 @@ void main() {
     expect(typing('SELECT * FROM users '), isEmpty);
     expect(typing('SELECT * FROM a JOIN or'), ['order']);
 
+    expect(sqlName('users'), 'users');
+    expect(sqlName('we`ird'), '`we``ird`');
     expect(completing('SELECT * FROM us', 'users'), 'SELECT * FROM users ');
     expect(completing('UPDATE `us', 'users'), 'UPDATE users ');
     expect(completing('INSERT INTO or', 'order'), 'INSERT INTO `order` ');
@@ -598,11 +635,17 @@ void main() {
       ConnectionStorage(),
       () {},
     )..tables = ['users', 'user_roles', 'active_users', 'invoices'];
+    final controller = SqlController();
+    addTearDown(controller.dispose);
     for (final width in [320.0, 360.0, 375.0, 393.0, 412.0, 430.0, 480.0]) {
       tester.view.physicalSize = Size(width, 800);
       await tester.pumpWidget(
         MaterialApp(
-          home: SqlConsole(viewModel: viewModel, keyboardOpen: true),
+          home: SqlConsole(
+            viewModel: viewModel,
+            controller: controller,
+            keyboardOpen: true,
+          ),
         ),
       );
       for (final sql in ['', 'SELECT * FROM us']) {

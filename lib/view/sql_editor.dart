@@ -20,6 +20,16 @@ const _reservedNames = {
   'USAGE', 'WINDOW', 'WRITE',
 };
 
+/// [name] as it must be written in SQL, quoted only if it needs to be.
+String sqlName(String name) {
+  final upper = name.toUpperCase();
+  final isPlain =
+      RegExp(r'^[A-Za-z_]\w*$').hasMatch(name) &&
+      !_keywords.contains(upper) &&
+      !_reservedNames.contains(upper);
+  return isPlain ? name : '`${name.replaceAll('`', '``')}`';
+}
+
 /// A table name about to be typed, or half typed, right before the cursor.
 final _tableName = RegExp(
   r'\b(?:from|join|update|into|table|describe)\s+(`?)([\w$]*)$',
@@ -85,16 +95,11 @@ class SqlController extends TextEditingController {
     return [...starting, ...containing].take(20).toList();
   }
 
-  /// Replaces the name being typed with [table], quoted if it needs to be.
+  /// Replaces the name being typed with [table].
   void completeTable(String table) {
     final typed = _typedTable;
     if (typed == null) return;
-    final upper = table.toUpperCase();
-    final isPlain =
-        RegExp(r'^[A-Za-z_]\w*$').hasMatch(table) &&
-        !_keywords.contains(upper) &&
-        !_reservedNames.contains(upper);
-    final name = isPlain ? table : '`${table.replaceAll('`', '``')}`';
+    final name = sqlName(table);
     final start = typed.end - typed[1]!.length - typed[2]!.length;
     final after = selection.textAfter(text);
     final added = after.startsWith(RegExp(r'\s')) ? name : '$name ';
@@ -103,6 +108,11 @@ class SqlController extends TextEditingController {
       selection: TextSelection.collapsed(offset: start + added.length),
     );
   }
+
+  void replaceAll(String sql) => value = TextEditingValue(
+    text: sql,
+    selection: TextSelection.collapsed(offset: sql.length),
+  );
 
   /// Types [snippet] at the cursor; words are kept apart by spaces.
   void insert(String snippet) {

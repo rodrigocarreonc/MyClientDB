@@ -3,6 +3,7 @@ import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/view/app_colors.dart';
 import 'package:myclientdb/view/shared_widgets.dart';
 import 'package:myclientdb/view/sql_console.dart';
+import 'package:myclientdb/view/sql_editor.dart';
 import 'package:myclientdb/viewmodel/connection_list_viewmodel.dart';
 import 'package:provider/provider.dart';
 
@@ -24,6 +25,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   /// Without a database selected, the screen lists them all to pick one.
   late bool _pickingDatabase = _viewModel.database == null;
   int _tab = 0;
+  final _sqlController = SqlController();
 
   static const _codeStyle = TextStyle(
     fontFamily: 'monospace',
@@ -55,6 +57,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   @override
   void dispose() {
     _viewModel.dispose();
+    _sqlController.dispose();
     super.dispose();
   }
 
@@ -74,6 +77,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
             _buildTablesTab(),
             SqlConsole(
               viewModel: _viewModel,
+              controller: _sqlController,
               keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
             ),
           ],
@@ -86,6 +90,17 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   void _selectTab(int index) {
     FocusScope.of(context).unfocus();
     setState(() => _tab = index);
+  }
+
+  /// Shows the rows of [table] in the console.
+  Future<void> _openTable(String table) async {
+    final draft = _sqlController.text.trim();
+    final sql = 'SELECT * FROM ${sqlName(table)};';
+    _sqlController.replaceAll(sql);
+    _selectTab(1);
+    // What was written there can still be recovered from the history.
+    if (draft.isNotEmpty) await _viewModel.remember(draft);
+    if (mounted) await _viewModel.runQuery(sql);
   }
 
   Widget _buildTablesTab() => Scaffold(
@@ -281,7 +296,9 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
       side: const BorderSide(color: AppColors.border),
     ),
     child: InkWell(
-      onTap: _pickingDatabase ? () => _viewModel.selectDatabase(name) : null,
+      onTap: () => _pickingDatabase
+          ? _viewModel.selectDatabase(name)
+          : _openTable(name),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: Row(
@@ -299,8 +316,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                 style: _codeStyle.copyWith(fontSize: 16),
               ),
             ),
-            if (_pickingDatabase)
-              const Icon(Icons.chevron_right, size: 24, color: AppColors.muted),
+            const Icon(Icons.chevron_right, size: 24, color: AppColors.muted),
           ],
         ),
       ),

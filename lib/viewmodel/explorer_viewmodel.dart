@@ -112,7 +112,7 @@ class ExplorerViewModel extends ChangeNotifier {
 
     isLoading = isRunningQuery = true;
     notifyListeners();
-    await _remember(sql.trim());
+    await remember(sql.trim());
     final reconnect = _session == null || errorMessage != null;
     try {
       if (reconnect) {
@@ -150,7 +150,8 @@ class ExplorerViewModel extends ChangeNotifier {
   Future<List<String>> history() async =>
       _history ??= await _storage.loadHistory(connection.id);
 
-  Future<void> _remember(String sql) async {
+  /// Puts [sql] first in the history.
+  Future<void> remember(String sql) async {
     try {
       final entries = await history();
       entries
