@@ -300,7 +300,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           ? _viewModel.selectDatabase(name)
           : _openTable(name),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         child: Row(
           children: [
             Icon(
