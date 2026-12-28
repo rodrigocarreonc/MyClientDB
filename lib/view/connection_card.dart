@@ -28,15 +28,16 @@ class ConnectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      color: Colors.white,
+      color: colors.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 1,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: colors.border),
       ),
       child: InkWell(
         onTap: onOpen,
@@ -46,12 +47,12 @@ class ConnectionCard extends StatelessWidget {
             listenable: tester,
             builder: (context, _) => Column(
               children: [
-                _buildHeader(),
+                _buildHeader(colors),
                 Padding(
                   padding: const EdgeInsets.only(left: 30, right: 8),
-                  child: _buildDetails(),
+                  child: _buildDetails(colors),
                 ),
-                if (expanded) _buildActions(),
+                if (expanded) _buildActions(colors),
               ],
             ),
           ),
@@ -60,7 +61,7 @@ class ConnectionCard extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader() => Row(
+  Widget _buildHeader(AppColors colors) => Row(
     children: [
       Semantics(
         label: connection.environment.label,
@@ -68,9 +69,9 @@ class ConnectionCard extends StatelessWidget {
           width: 22,
           height: 22,
           decoration: BoxDecoration(
-            color: connection.environment.color,
+            color: connection.environment.colorIn(colors),
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.dotRing, width: 4.5),
+            border: Border.all(color: colors.dotRing, width: 4.5),
           ),
         ),
       ),
@@ -80,67 +81,67 @@ class ConnectionCard extends StatelessWidget {
           connection.label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: AppColors.text,
+            color: colors.text,
           ),
         ),
       ),
       IconButton(
         tooltip: 'Opciones',
         onPressed: onToggle,
-        icon: const Icon(Icons.more_vert, size: 20, color: AppColors.muted),
+        icon: Icon(Icons.more_vert, size: 20, color: colors.muted),
       ),
     ],
   );
 
-  Widget _buildDetails() => Column(
+  Widget _buildDetails(AppColors colors) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
         '${connection.user}@${connection.host}:${connection.port}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'monospace',
           fontFamilyFallback: ['Menlo'],
           fontSize: 13,
-          color: AppColors.muted,
+          color: colors.muted,
         ),
       ),
       const SizedBox(height: 10),
       Row(
         children: [
-          _buildSslBadge(),
+          _buildSslBadge(colors),
           const SizedBox(width: 10),
           if (connection.lastConnectedAt != null)
             Text(
               relativeTime(connection.lastConnectedAt!),
-              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              style: TextStyle(fontSize: 13, color: colors.muted),
             ),
         ],
       ),
       if (tester.isSuccess)
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 8),
-          child: Text('¡Conexión Exitosa!', style: TextStyle(color: AppColors.green)),
+          child: Text('¡Conexión Exitosa!', style: TextStyle(color: colors.green)),
         ),
       if (tester.errorMessage != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text(tester.errorMessage!, style: const TextStyle(color: AppColors.red)),
+          child: Text(tester.errorMessage!, style: TextStyle(color: colors.red)),
         ),
     ],
   );
 
-  Widget _buildSslBadge() {
-    final color = connection.secure ? AppColors.green : AppColors.muted;
+  Widget _buildSslBadge(AppColors colors) {
+    final color = connection.secure ? colors.green : colors.muted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: connection.secure ? Colors.white : AppColors.background,
-        border: Border.all(color: AppColors.border),
+        color: connection.secure ? colors.surface : colors.background,
+        border: Border.all(color: colors.border),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Row(
@@ -163,23 +164,23 @@ class ConnectionCard extends StatelessWidget {
     );
   }
 
-  Widget _buildActions() => Padding(
+  Widget _buildActions(AppColors colors) => Padding(
     padding: const EdgeInsets.only(left: 4, right: 8, top: 12),
     child: Column(
       children: [
-        const Divider(height: 1, color: AppColors.border),
+        Divider(height: 1, color: colors.border),
         Row(
           children: [
             Expanded(
               child: Text(
                 connection.environment.label,
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                style: TextStyle(fontSize: 13, color: colors.muted),
               ),
             ),
             IconButton(
               tooltip: 'Editar',
               onPressed: onEdit,
-              icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.muted),
+              icon: Icon(Icons.edit_outlined, size: 20, color: colors.muted),
             ),
             IconButton(
               tooltip: 'Probar conexión',
@@ -189,12 +190,12 @@ class ConnectionCard extends StatelessWidget {
                       dimension: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.check_circle_outline, size: 20, color: AppColors.muted),
+                  : Icon(Icons.check_circle_outline, size: 20, color: colors.muted),
             ),
             IconButton(
               tooltip: 'Eliminar',
               onPressed: onDelete,
-              icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.muted),
+              icon: Icon(Icons.delete_outline, size: 20, color: colors.muted),
             ),
           ],
         ),

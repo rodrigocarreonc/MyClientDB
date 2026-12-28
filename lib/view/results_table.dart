@@ -24,9 +24,10 @@ class _ResultsTableState extends State<ResultsTable> {
     fontSize: 13,
     // The theme adds some, which would not match the measured widths.
     letterSpacing: 0,
-    color: AppColors.text,
   );
   static const _maxChars = 40;
+
+  AppColors get _colors => AppColors.of(context);
 
   @override
   void dispose() {
@@ -106,10 +107,10 @@ class _ResultsTableState extends State<ResultsTable> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.centerLeft,
           decoration: BoxDecoration(
-            color: header ? Colors.white : AppColors.background,
-            border: const Border(
-              right: BorderSide(color: AppColors.border),
-              bottom: BorderSide(color: AppColors.border),
+            color: header ? _colors.surface : _colors.background,
+            border: Border(
+              right: BorderSide(color: _colors.border),
+              bottom: BorderSide(color: _colors.border),
             ),
           ),
           child: Text(
@@ -117,12 +118,10 @@ class _ResultsTableState extends State<ResultsTable> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: header
-                ? _style.copyWith(fontWeight: FontWeight.w600)
+                ? _style.copyWith(color: _colors.text, fontWeight: FontWeight.w600)
                 : value == null
-                ? _style.copyWith(color: AppColors.muted, fontStyle: FontStyle.italic)
-                : i == 0
-                ? _style.copyWith(color: AppColors.blue)
-                : _style,
+                ? _style.copyWith(color: _colors.muted, fontStyle: FontStyle.italic)
+                : _style.copyWith(color: i == 0 ? _colors.blue : _colors.text),
           ),
         ),
     ],

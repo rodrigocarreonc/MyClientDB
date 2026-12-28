@@ -9,6 +9,7 @@ import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/mysql_service.dart';
 import 'package:myclientdb/model/query_result.dart';
 import 'package:myclientdb/model/sql_text.dart';
+import 'package:myclientdb/view/app_colors.dart';
 import 'package:myclientdb/view/relative_time.dart';
 import 'package:myclientdb/view/sql_console.dart';
 import 'package:myclientdb/view/sql_editor.dart';
@@ -697,5 +698,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No hay conexiones guardadas'), findsOneWidget);
     expect(await ConnectionStorage().loadAll(), isEmpty);
+  });
+
+  testWidgets('follows the system theme, even while open', (tester) async {
+    final platform = tester.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await ConnectionStorage().save(_connection('1', 'good'));
+    await pumpApp(tester);
+
+    Color? colorOf(String text) => tester.widget<Text>(find.text(text)).style?.color;
+    expect(colorOf('Conexiones'), AppColors.dark.text);
+    expect(tester.widget<Card>(find.byType(Card)).color, AppColors.dark.surface);
+
+    await tester.tap(find.text('DB 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('users'));
+    await tester.pumpAndSettle();
+    Color? editorColor() => tester
+        .widget<TextField>(
+          find.descendant(of: find.byType(SqlEditor), matching: find.byType(TextField)),
+        )
+        .style
+        ?.color;
+    expect(colorOf('Carlos'), AppColors.dark.text);
+    expect(editorColor(), AppColors.dark.text);
+
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(colorOf('Carlos'), AppColors.light.text);
+    expect(editorColor(), AppColors.light.text);
   });
 }

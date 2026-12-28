@@ -23,16 +23,22 @@ class MyApp extends StatelessWidget {
           ConnectionListViewModel(ConnectionStorage(), mysqlService)..load(),
       child: MaterialApp(
         title: 'MyClientDB',
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: AppColors.blue,
-            primary: AppColors.blue,
-          ),
-          scaffoldBackgroundColor: AppColors.background,
-          appBarTheme: const AppBarTheme(backgroundColor: AppColors.background),
-        ),
+        // Follows the system setting: themeMode is ThemeMode.system by default.
+        theme: _theme(AppColors.light, Brightness.light),
+        darkTheme: _theme(AppColors.dark, Brightness.dark),
         home: const ConnectionListScreen(),
       ),
     );
   }
+
+  static ThemeData _theme(AppColors colors, Brightness brightness) => ThemeData(
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: colors.blue,
+      brightness: brightness,
+      primary: colors.blue,
+      onPrimary: colors.onAccent,
+    ),
+    scaffoldBackgroundColor: colors.background,
+    appBarTheme: AppBarTheme(backgroundColor: colors.background),
+  );
 }
