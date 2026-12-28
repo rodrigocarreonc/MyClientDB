@@ -37,6 +37,9 @@ class ExplorerViewModel extends ChangeNotifier {
   static const _maxHistory = 50;
   List<String>? _history;
   MysqlSession? _session;
+
+  /// Whether reopening the session would lose something the user left in it.
+  bool _sessionChanged = false;
   bool _disposed = false;
 
   /// Also reconnects after an error, keeping the selected database.
@@ -49,16 +52,33 @@ class ExplorerViewModel extends ChangeNotifier {
     await _enterDatabase();
   });
 
-  Future<void> selectDatabase(String name) => _run(() {
+  Future<void> selectDatabase(String name) => _run(() async {
+    await _ensureOpen();
     database = name;
     return _enterDatabase();
   });
+
+  /// Reopens the session if it was lost, as phones close the connections of
+  /// apps in the background. Returns whether it had to.
+  Future<bool> _ensureOpen() async {
+    if (_session != null && errorMessage == null) {
+      if (await _session!.isAlive()) return false;
+      // Going on would, for example, run half a transaction without the rest.
+      if (_sessionChanged) throw SessionLostException();
+    }
+    await _session?.close();
+    _session = null;
+    await _open();
+    if (database != null) await _session!.useDatabase(database!);
+    return true;
+  }
 
   Future<void> _open() async {
     final stopwatch = Stopwatch()..start();
     _session = await _mysqlService.open(connection);
     latencyMs = stopwatch.elapsedMilliseconds;
     errorMessage = null;
+    _sessionChanged = false;
     _onConnected();
   }
 
@@ -113,14 +133,10 @@ class ExplorerViewModel extends ChangeNotifier {
     isLoading = isRunningQuery = true;
     notifyListeners();
     await remember(sql.trim());
-    final reconnect = _session == null || errorMessage != null;
+    var reconnected = false;
     try {
-      if (reconnect) {
-        await _session?.close();
-        _session = null;
-        await _open();
-        if (database != null) await _session!.useDatabase(database!);
-      }
+      reconnected = await _ensureOpen();
+      if (changesSession(sql)) _sessionChanged = true;
       queryResult = await _session!.execute(sql);
     } on MySQLServerException catch (e) {
       queryError = '${e.message} (${e.errorCode})';
@@ -131,7 +147,7 @@ class ExplorerViewModel extends ChangeNotifier {
       latencyMs = null;
     }
     isRunningQuery = false;
-    if (!_disposed && queryResult != null && (reconnect || changesSchema(sql))) {
+    if (!_disposed && queryResult != null && (reconnected || changesSchema(sql))) {
       return _run(_refresh);
     }
     await _finish();

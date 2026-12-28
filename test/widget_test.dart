@@ -30,6 +30,7 @@ class FakeMysqlService extends MysqlService {
   @override
   Future<MysqlSession> open(DbConnection connection) async {
     await testConnection(connection);
+    session.alive = true;
     return session;
   }
 }
@@ -37,8 +38,12 @@ class FakeMysqlService extends MysqlService {
 class FakeSession implements MysqlSession {
   bool closed = false;
   bool broken = false;
+  bool alive = true;
   String? current;
   final executed = <String>[];
+
+  @override
+  Future<bool> isAlive() async => alive;
 
   @override
   Future<void> useDatabase(String name) async => current = name;
@@ -547,6 +552,43 @@ void main() {
     expect(viewModel.database, 'app');
   });
 
+  test('reopens a session lost in the background', () async {
+    final service = FakeMysqlService();
+    final session = service.session;
+    final viewModel = ExplorerViewModel(
+      _connection('1', 'good'),
+      service,
+      ConnectionStorage(),
+      () {},
+    );
+    await viewModel.connect();
+
+    session
+      ..alive = false
+      ..current = null;
+    await viewModel.runQuery('SELECT 1');
+    expect(viewModel.queryError, isNull);
+    expect(viewModel.queryResult!.rows, hasLength(2));
+    expect(session.closed, isTrue);
+    expect(session.current, 'app');
+
+    session.alive = false;
+    await viewModel.selectDatabase('other');
+    expect(viewModel.errorMessage, isNull);
+    expect(session.current, 'other');
+
+    // The first half of the transaction is gone: the rest must not run.
+    await viewModel.runQuery('START TRANSACTION');
+    session.alive = false;
+    await viewModel.runQuery('DELETE FROM users');
+    expect(viewModel.queryError, contains('la sesión se cerró'));
+    expect(session.executed, isNot(contains('DELETE FROM users')));
+
+    await viewModel.runQuery('SELECT 2');
+    expect(viewModel.queryError, isNull);
+    expect(viewModel.errorMessage, isNull);
+  });
+
   test('detects several statements, ignoring strings and comments', () {
     expect(hasMultipleStatements('SELECT 1;'), isFalse);
     expect(hasMultipleStatements('SELECT 1; -- done; bye\n'), isFalse);
@@ -558,6 +600,8 @@ void main() {
     expect(hasMultipleStatements('SELECT 5--3; SELECT 2'), isTrue);
     expect(changesSchema('-- note\nuse app'), isTrue);
     expect(changesSchema('SELECT * FROM users'), isFalse);
+    expect(changesSession('create temporary table a (b INT)'), isTrue);
+    expect(changesSession('CREATE TABLE a (b INT)'), isFalse);
     expect(bareSql(' -- nothing'), isEmpty);
   });
 
