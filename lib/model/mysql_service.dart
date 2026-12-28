@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:myclientdb/model/db_connection.dart';
 import 'package:myclientdb/model/query_result.dart';
@@ -38,6 +39,14 @@ class MysqlService {
 
 class QueryTimeoutException implements Exception {}
 
+/// The connection closed and took with it what only existed in its session.
+class SessionLostException implements Exception {
+  @override
+  String toString() =>
+      'la sesión se cerró y se perdieron sus transacciones sin confirmar, '
+      'variables y tablas temporales. El siguiente intento abrirá una nueva.';
+}
+
 /// An open connection to a server.
 class MysqlSession {
   /// Most rows a query returns unless it has its own LIMIT, to protect the
@@ -48,7 +57,22 @@ class MysqlSession {
   bool _limited = false;
   final MySQLConnection _db;
   Future<void> _running = Future.value();
-  MysqlSession._(this._db);
+  final _closed = Completer<void>();
+  MysqlSession._(this._db) {
+    // After the current microtasks, so a query that made the library close the
+    // connection fails with its own error.
+    _db.onClose(() => Timer.run(_closed.complete));
+  }
+
+  /// Asks the server: a connection cut in the background can still look open.
+  Future<bool> isAlive() async {
+    try {
+      await _query('SELECT 1');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<List<String>> databases() async {
     // These lists have a LIMIT because sql_select_limit would cut them.
@@ -103,7 +127,11 @@ class MysqlSession {
     Map<String, dynamic>? params,
     Duration timeout = _timeout,
   ]) {
-    final result = _db.execute(sql, params).timeout(timeout);
+    final result = Future.any([
+      _db.execute(sql, params),
+      // The library never answers a query whose connection closes.
+      _closed.future.then((_) => throw const SocketException.closed()),
+    ]).timeout(timeout);
     _running = result.then((_) {}, onError: (_) {});
     return result;
   }

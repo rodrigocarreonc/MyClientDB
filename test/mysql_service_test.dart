@@ -123,5 +123,31 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('notices a closed connection without waiting for the timeout', () async {
+      Future<MysqlSession> open() => MysqlService().open(
+        DbConnection(
+          id: '1',
+          host: host!,
+          port: port,
+          user: 'root',
+          password: 'test',
+        ),
+      );
+      final session = await open();
+      final other = await open();
+      addTearDown(session.close);
+      addTearDown(other.close);
+      expect(await session.isAlive(), isTrue);
+
+      final id = (await session.execute('SELECT CONNECTION_ID()')).rows[0][0];
+      final running = expectLater(
+        session.execute('SELECT SLEEP(30)'),
+        throwsException,
+      );
+      await other.execute('KILL $id');
+      await running.timeout(const Duration(seconds: 5));
+      expect(await session.isAlive(), isFalse);
+    });
   }, skip: host == null ? 'MYSQL_TEST_HOST is not set' : false);
 }
