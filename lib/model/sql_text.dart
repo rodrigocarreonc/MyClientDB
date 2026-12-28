@@ -25,6 +25,12 @@ bool changesSchema(String sql) => RegExp(
   caseSensitive: false,
 ).hasMatch(bareSql(sql));
 
+/// Whether it can leave something in the session that a new one would not have.
+bool changesSession(String sql) => RegExp(
+  r'^(begin|start|set|lock|prepare|create\s+temporary)\b',
+  caseSensitive: false,
+).hasMatch(bareSql(sql));
+
 /// Whether it only reads. When in doubt the answer is no.
 bool isReadOnly(String sql) {
   final bare = bareSql(sql).toLowerCase();
